@@ -1,8 +1,10 @@
 package org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt.KOptUtils.getMultiEntityBetweenPredicate;
 import static org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt.KOptUtils.getMultiEntitySuccessorFunction;
 import static org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt.KOptUtils.getSuccessorFunction;
@@ -12,10 +14,8 @@ import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableDemand;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonListInverseVariableDemand;
+import org.optaplanner.core.impl.domain.variable.list.ElementPosition;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.heuristic.move.AbstractMove;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListEntity;
@@ -56,14 +56,15 @@ class KOptListMoveTest {
     void test3Opt() {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v5, v6);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(v6, v1,
                         v2, v3,
                         v4, v5),
                 List.of(v1, v3,
                         v2, v5,
-                        v4, v6));
+                        v4, v6),
+                e1);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -83,12 +84,13 @@ class KOptListMoveTest {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4);
         TestdataListEntity e2 = TestdataListEntity.createWithValues("e2", v5, v6, v7, v8);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(v2, v3,
                         v6, v7),
                 List.of(v2, v6,
-                        v3, v7));
+                        v3, v7),
+                e1, e2);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -122,14 +124,15 @@ class KOptListMoveTest {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v6);
         TestdataListEntity e2 = TestdataListEntity.createWithValues("e2", v4, v5);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(v6, v1,
                         v2, v3,
                         v4, v5),
                 List.of(v1, v3,
                         v2, v5,
-                        v4, v6));
+                        v4, v6),
+                e1, e2);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -156,7 +159,7 @@ class KOptListMoveTest {
         TestdataListEntity e2 = TestdataListEntity.createWithValues("e2", v5, v6, v7, v8);
         TestdataListEntity e3 = TestdataListEntity.createWithValues("e3", v9, v10, v11, v12);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(v2, v3,
                         v7, v8,
@@ -165,7 +168,8 @@ class KOptListMoveTest {
                 List.of(v11, v3,
                         v12, v7,
                         v2, v9,
-                        v10, v8));
+                        v10, v8),
+                e1, e2, e3);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -208,14 +212,15 @@ class KOptListMoveTest {
     void test3OptLong() {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v5, v6, v7, v8, v9, v10);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(v10, v1,
                         v3, v4,
                         v8, v9),
                 List.of(v1, v4,
                         v3, v9,
-                        v8, v10));
+                        v8, v10),
+                e1);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -234,7 +239,7 @@ class KOptListMoveTest {
     void test4Opt() {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v5, v6, v7, v8);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(
                         v1, v2,
@@ -245,7 +250,8 @@ class KOptListMoveTest {
                         v2, v4,
                         v3, v7,
                         v8, v6,
-                        v5, v1));
+                        v5, v1),
+                e1);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -271,7 +277,7 @@ class KOptListMoveTest {
     void test4OptLong() {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(v1, v12,
                         v2, v3,
@@ -281,7 +287,8 @@ class KOptListMoveTest {
                         v1, v3,
                         v2, v6,
                         v5, v10,
-                        v9, v12));
+                        v9, v12),
+                e1);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -303,7 +310,7 @@ class KOptListMoveTest {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12);
 
         // Note: using only endpoints work (removing v4, v7, v8, v11) from the above list works
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(
                         v2, v3,
@@ -314,7 +321,8 @@ class KOptListMoveTest {
                         v2, v5,
                         v6, v10,
                         v9, v1,
-                        v12, v3));
+                        v12, v3),
+                e1);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -347,7 +355,7 @@ class KOptListMoveTest {
     void testDoubleBridge4Opt() {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v5, v6, v7, v8);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(v8, v1,
                         v4, v5,
@@ -357,7 +365,8 @@ class KOptListMoveTest {
                         v1, v4,
                         v6, v3,
                         v5, v8,
-                        v7, v2));
+                        v7, v2),
+                e1);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -378,7 +387,7 @@ class KOptListMoveTest {
     void testDoubleBridge4OptLong() {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(v12, v1,
                         v5, v6,
@@ -388,7 +397,8 @@ class KOptListMoveTest {
                         v1, v5,
                         v8, v3,
                         v6, v12,
-                        v9, v2));
+                        v9, v2),
+                e1);
 
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
         AbstractMove<TestdataListSolution> undoMove = kOptListMove.doMove(scoreDirector);
@@ -411,7 +421,7 @@ class KOptListMoveTest {
     void testIsFeasible() {
         TestdataListEntity e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v5, v6, v7, v8);
 
-        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(scoreDirector,
+        KOptListMove<TestdataListSolution> kOptListMove = fromRemovedAndAddedEdges(
                 variableDescriptor,
                 List.of(
                         v1, v2,
@@ -422,13 +432,14 @@ class KOptListMoveTest {
                         v2, v4,
                         v3, v7,
                         v8, v6,
-                        v5, v1));
+                        v5, v1),
+                e1);
         // this move create 1 cycle (v1 -> v5 -> v4 -> v2 -> v3 -> v7 -> v6 -> v8 -> v1 -> ...)
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isTrue();
 
         e1 = TestdataListEntity.createWithValues("e1", v1, v2, v3, v4, v8, v7, v5, v6);
 
-        kOptListMove = fromRemovedAndAddedEdges(scoreDirector, variableDescriptor,
+        kOptListMove = fromRemovedAndAddedEdges(variableDescriptor,
                 List.of(
                         v1, v2,
                         v3, v4,
@@ -438,7 +449,8 @@ class KOptListMoveTest {
                         v2, v3,
                         v4, v7,
                         v8, v6,
-                        v5, v1));
+                        v5, v1),
+                e1);
         // this move create 2 cycles (v2...v3->t2...) and (v4...v5->v7...v6->v1...v8->v4...)
         assertThat(kOptListMove.isMoveDoable(scoreDirector)).isFalse();
     }
@@ -447,20 +459,21 @@ class KOptListMoveTest {
      * Create a sequential or non-sequential k-opt from the supplied pairs of undirected removed and added edges.
      *
      * @param <Solution_>
-     * @param scoreDirector
      * @param listVariableDescriptor
      * @param removedEdgeList The edges to remove. For each pair {@code (edgePairs[2*i], edgePairs[2*i+1])},
      *        it must be the case {@code edgePairs[2*i+1]} is either the successor or predecessor of
      *        {@code edgePairs[2*i]}. Additionally, each edge must belong to the given entity's
      *        list variable.
      * @param addedEdgeList The edges to add. Must contain only endpoints specified in the removedEdgeList.
+     * @param entities The entities involved in this k-opt move
      * @return A new sequential or non-sequential k-opt move with the specified undirected edges removed and added.
      */
+    @SafeVarargs
     private static <Solution_> KOptListMove<Solution_> fromRemovedAndAddedEdges(
-            InnerScoreDirector<Solution_, ?> scoreDirector,
             ListVariableDescriptor<Solution_> listVariableDescriptor,
             List<TestdataListValue> removedEdgeList,
-            List<TestdataListValue> addedEdgeList) {
+            List<TestdataListValue> addedEdgeList,
+            TestdataListEntity... entities) {
 
         if (addedEdgeList.size() != removedEdgeList.size()) {
             throw new IllegalArgumentException(
@@ -479,14 +492,12 @@ class KOptListMoveTest {
 
         TestdataListValue[] pickedValues = removedEdgeList.toArray(TestdataListValue[]::new);
 
-        IndexVariableSupply indexVariableSupply =
-                scoreDirector.getSupplyManager().demand(new IndexVariableDemand<>(listVariableDescriptor));
-
-        SingletonInverseVariableSupply inverseVariableSupply =
-                scoreDirector.getSupplyManager().demand(new SingletonListInverseVariableDemand<>(listVariableDescriptor));
+        @SuppressWarnings("unchecked")
+        ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply =
+                createMockSupply(listVariableDescriptor, entities);
 
         Function<TestdataListValue, TestdataListValue> successorFunction =
-                getSuccessorFunction(listVariableDescriptor, inverseVariableSupply, indexVariableSupply);
+                getSuccessorFunction(listVariableDescriptor, listVariableStateSupply);
 
         for (int i = 0; i < removedEdgeList.size(); i += 2) {
             if (successorFunction.apply(removedEdgeList.get(i)) != removedEdgeList.get(i + 1)
@@ -519,15 +530,61 @@ class KOptListMoveTest {
 
         KOptDescriptor<TestdataListValue> descriptor = new KOptDescriptor<>(tourArray,
                 incl,
-                getMultiEntitySuccessorFunction(pickedValues,
-                        listVariableDescriptor,
-                        inverseVariableSupply,
-                        indexVariableSupply),
-                getMultiEntityBetweenPredicate(pickedValues,
-                        listVariableDescriptor,
-                        inverseVariableSupply,
-                        indexVariableSupply));
-        return descriptor.getKOptListMove(listVariableDescriptor, indexVariableSupply, inverseVariableSupply);
+                getMultiEntitySuccessorFunction(pickedValues, listVariableStateSupply),
+                getMultiEntityBetweenPredicate(pickedValues, listVariableStateSupply));
+        return descriptor.getKOptListMove(listVariableDescriptor, listVariableStateSupply);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <Solution_> ListVariableStateSupply<Solution_, Object, Object> createMockSupply(
+            ListVariableDescriptor<Solution_> listVariableDescriptor,
+            TestdataListEntity... entities) {
+        ListVariableStateSupply<Solution_, Object, Object> supply = mock(ListVariableStateSupply.class);
+        when(supply.getListVariableDescriptor()).thenReturn((ListVariableDescriptor) listVariableDescriptor);
+
+        // Use dynamic answers that look up the actual entity lists.
+        // This ensures the mock returns current values after list modifications.
+        when(supply.getInverseSingleton(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
+            Object value = invocation.getArgument(0);
+            for (TestdataListEntity entity : entities) {
+                List<Object> list = (List<Object>) listVariableDescriptor.getListVariable(entity);
+                if (list.contains(value)) {
+                    return entity;
+                }
+            }
+            return null;
+        });
+
+        // getIndex returns the index within the ENTITY list (not the combined list).
+        // MultipleDelegateList.getIndexOfValue() will add the offset to compute combined index.
+        when(supply.getIndex(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
+            Object value = invocation.getArgument(0);
+            for (TestdataListEntity entity : entities) {
+                List<Object> list = (List<Object>) listVariableDescriptor.getListVariable(entity);
+                int idx = list.indexOf(value);
+                if (idx >= 0) {
+                    return idx;
+                }
+            }
+            return null;
+        });
+
+        when(supply.getElementPosition(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
+            Object value = invocation.getArgument(0);
+            int offset = 0;
+            for (TestdataListEntity entity : entities) {
+                List<Object> list = (List<Object>) listVariableDescriptor.getListVariable(entity);
+                int idx = list.indexOf(value);
+                if (idx >= 0) {
+                    // ElementPosition uses the index within the entity list, not the combined list
+                    return ElementPosition.of(entity, idx);
+                }
+                offset += list.size();
+            }
+            return ElementPosition.unassigned();
+        });
+
+        return supply;
     }
 
     private static int identityIndexOf(List<TestdataListValue> sourceList, TestdataListValue query) {

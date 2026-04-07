@@ -14,6 +14,10 @@ import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ShadowVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.VariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.index.IndexShadowVariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.inverserelation.InverseRelationShadowVariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.domain.variable.listener.SourcedVariableListener;
 import org.optaplanner.core.impl.domain.variable.listener.VariableListenerWithSources;
 import org.optaplanner.core.impl.domain.variable.listener.support.violation.ShadowVariablesAssert;
@@ -39,6 +43,9 @@ public final class VariableListenerSupport<Solution_> implements SupplyManager {
     private final Map<Demand<?>, Supply> supplyMap = new LinkedHashMap<>();
     private final Map<Demand<?>, Long> demandCounterMap = new HashMap<>();
 
+    private final Map<ListVariableDescriptor<Solution_>, ListVariableStateSupply<Solution_, Object, Object>> listVariableStateSupplyMap =
+            new HashMap<>();
+
     private boolean notificationQueuesAreEmpty = true;
     private int nextGlobalOrder = 0;
 
@@ -48,12 +55,50 @@ public final class VariableListenerSupport<Solution_> implements SupplyManager {
     }
 
     public void linkVariableListeners() {
+        // 1. First create ListVariableStateSupply for each list variable
+        for (ListVariableDescriptor<Solution_> listVariableDescriptor : scoreDirector.getSolutionDescriptor()
+                .getListVariableDescriptors()) {
+            ListVariableStateSupply<Solution_, Object, Object> supply =
+                    demand(new ListVariableStateDemand<>(listVariableDescriptor));
+            listVariableStateSupplyMap.put(listVariableDescriptor, supply);
+        }
+
+        // 2. Process all shadow variable descriptors with routing logic
         scoreDirector.getSolutionDescriptor().getEntityDescriptors().stream()
                 .map(EntityDescriptor::getDeclaredShadowVariableDescriptors)
                 .flatMap(Collection::stream)
                 .filter(ShadowVariableDescriptor::hasVariableListener)
                 .sorted(Comparator.comparingInt(ShadowVariableDescriptor::getGlobalShadowOrder))
-                .forEach(this::processShadowVariableDescriptor);
+                .forEach(this::processShadowVariableDescriptorWithRouting);
+    }
+
+    private void processShadowVariableDescriptorWithRouting(ShadowVariableDescriptor<Solution_> shadowVariableDescriptor) {
+        if (shadowVariableDescriptor.isListVariableSource()) {
+            ListVariableDescriptor<Solution_> sourceDescriptor =
+                    (ListVariableDescriptor<Solution_>) shadowVariableDescriptor.getSourceVariableDescriptorList().get(0);
+            ListVariableStateSupply<Solution_, Object, Object> supply = listVariableStateSupplyMap.get(sourceDescriptor);
+            processShadowVariableDescriptorWithListVariable(shadowVariableDescriptor, supply);
+        } else {
+            processShadowVariableDescriptor(shadowVariableDescriptor);
+        }
+    }
+
+    private void processShadowVariableDescriptorWithListVariable(
+            ShadowVariableDescriptor<Solution_> shadowVariableDescriptor,
+            ListVariableStateSupply<Solution_, Object, Object> supply) {
+        if (shadowVariableDescriptor instanceof IndexShadowVariableDescriptor) {
+            supply.externalize((IndexShadowVariableDescriptor<Solution_>) shadowVariableDescriptor);
+        } else if (shadowVariableDescriptor instanceof InverseRelationShadowVariableDescriptor) {
+            InverseRelationShadowVariableDescriptor<Solution_> inverseDescriptor =
+                    (InverseRelationShadowVariableDescriptor<Solution_>) shadowVariableDescriptor;
+            if (inverseDescriptor.isSingleton()) {
+                supply.externalize(inverseDescriptor);
+            } else {
+                processShadowVariableDescriptor(shadowVariableDescriptor);
+            }
+        } else {
+            processShadowVariableDescriptor(shadowVariableDescriptor);
+        }
     }
 
     private void processShadowVariableDescriptor(ShadowVariableDescriptor<Solution_> shadowVariableDescriptor) {

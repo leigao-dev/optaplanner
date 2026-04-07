@@ -65,6 +65,18 @@ public abstract class ShadowVariableDescriptor<Solution_> extends VariableDescri
     }
 
     /**
+     * Returns true if the source variable is a list variable; otherwise, returns false.
+     *
+     * Default implementation returns false to maintain backward compatibility
+     * with third-party ShadowVariableDescriptor extensions.
+     *
+     * @return true if the source variable is a list variable
+     */
+    public boolean isListVariableSource() {
+        return false;
+    }
+
+    /**
      * @param supplyManager never null
      * @return never null
      */

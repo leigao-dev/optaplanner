@@ -8,8 +8,8 @@ import java.util.List;
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonListInverseVariableDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.heuristic.move.AbstractMove;
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
@@ -30,7 +30,7 @@ final class KOptListMove<Solution_> extends AbstractMove<Solution_> {
     private final Object[] originalEntities;
 
     public KOptListMove(ListVariableDescriptor<Solution_> listVariableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply,
+            ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply,
             KOptDescriptor<?> descriptor,
             List<FlipSublistAction> equivalent2Opts,
             int postShiftAmount,
@@ -57,7 +57,7 @@ final class KOptListMove<Solution_> extends AbstractMove<Solution_> {
 
         originalEntities = new Object[combinedList.delegates.length];
         for (int i = 0; i < originalEntities.length; i++) {
-            originalEntities[i] = inverseVariableSupply.getInverseSingleton(combinedList.delegates[i].get(0));
+            originalEntities[i] = listVariableStateSupply.getInverseSingleton(combinedList.delegates[i].get(0));
         }
     }
 
@@ -114,6 +114,7 @@ final class KOptListMove<Solution_> extends AbstractMove<Solution_> {
         return !equivalent2Opts.isEmpty();
     }
 
+    @SuppressWarnings("unchecked")
     @Override
     public Move<Solution_> rebase(ScoreDirector<Solution_> destinationScoreDirector) {
         List<FlipSublistAction> rebasedEquivalent2Opts = new ArrayList<>(equivalent2Opts.size());
@@ -124,7 +125,8 @@ final class KOptListMove<Solution_> extends AbstractMove<Solution_> {
         }
 
         return new KOptListMove<>(listVariableDescriptor,
-                innerScoreDirector.getSupplyManager().demand(new SingletonListInverseVariableDemand<>(listVariableDescriptor)),
+                (ListVariableStateSupply<Solution_, Object, Object>) innerScoreDirector.getSupplyManager()
+                        .demand(new ListVariableStateDemand<>(listVariableDescriptor)),
                 descriptor, rebasedEquivalent2Opts, postShiftAmount, newEndIndices);
     }
 

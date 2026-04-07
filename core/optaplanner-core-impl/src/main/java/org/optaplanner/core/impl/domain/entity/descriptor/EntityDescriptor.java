@@ -19,6 +19,7 @@ import java.util.function.Predicate;
 import org.optaplanner.core.api.domain.entity.PinningFilter;
 import org.optaplanner.core.api.domain.entity.PlanningEntity;
 import org.optaplanner.core.api.domain.entity.PlanningPin;
+import org.optaplanner.core.api.domain.entity.PlanningPinToIndex;
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.domain.valuerange.ValueRangeProvider;
 import org.optaplanner.core.api.domain.variable.AnchorShadowVariable;
@@ -96,6 +97,10 @@ public class EntityDescriptor<Solution_> {
 
     private List<SelectionFilter<Solution_, Object>> declaredPinEntityFilterList;
 
+    private List<MemberAccessor> declaredPinToIndexMemberAccessorList;
+
+    private PlanningPinToIndexReader effectivePlanningPinToIndexReader;
+
     private List<EntityDescriptor<Solution_>> inheritedEntityDescriptorList;
 
     // Caches the inherited, declared and descending movable filters (including @PlanningPin filters) as a composite filter
@@ -147,17 +152,14 @@ public class EntityDescriptor<Solution_> {
         declaredGenuineVariableDescriptorMap = new LinkedHashMap<>();
         declaredShadowVariableDescriptorMap = new LinkedHashMap<>();
         declaredPinEntityFilterList = new ArrayList<>(2);
+        declaredPinToIndexMemberAccessorList = new ArrayList<>(2);
         // Only iterate declared fields and methods, not inherited members, to avoid registering the same one twice
         List<Member> memberList = ConfigUtils.getDeclaredMembers(entityClass);
         for (Member member : memberList) {
             processValueRangeProviderAnnotation(descriptorPolicy, member);
             processPlanningVariableAnnotation(descriptorPolicy, member);
             processPlanningPinAnnotation(descriptorPolicy, member);
-        }
-        if (declaredGenuineVariableDescriptorMap.isEmpty() && declaredShadowVariableDescriptorMap.isEmpty()) {
-            throw new IllegalStateException("The entityClass (" + entityClass
-                    + ") should have at least 1 getter method or 1 field with a "
-                    + PlanningVariable.class.getSimpleName() + " annotation or a shadow variable annotation.");
+            processPlanningPinToIndexAnnotation(descriptorPolicy, member);
         }
         processVariableAnnotations(descriptorPolicy);
     }
@@ -327,6 +329,21 @@ public class EntityDescriptor<Solution_> {
         }
     }
 
+    private void processPlanningPinToIndexAnnotation(DescriptorPolicy descriptorPolicy, Member member) {
+        if (((AnnotatedElement) member).isAnnotationPresent(PlanningPinToIndex.class)) {
+            MemberAccessor memberAccessor = descriptorPolicy.getMemberAccessorFactory()
+                    .buildAndCacheMemberAccessor(member, FIELD_OR_READ_METHOD, PlanningPinToIndex.class,
+                            descriptorPolicy.getDomainAccessType());
+            Class<?> type = memberAccessor.getType();
+            if (!Integer.TYPE.isAssignableFrom(type) && !Integer.class.isAssignableFrom(type)) {
+                throw new IllegalStateException("The entityClass (" + entityClass
+                        + ") has a @" + PlanningPinToIndex.class.getSimpleName()
+                        + " annotated member (" + memberAccessor + ") that is not an int or Integer.");
+            }
+            declaredPinToIndexMemberAccessorList.add(memberAccessor);
+        }
+    }
+
     private void processVariableAnnotations(DescriptorPolicy descriptorPolicy) {
         for (GenuineVariableDescriptor<Solution_> variableDescriptor : declaredGenuineVariableDescriptorMap.values()) {
             variableDescriptor.processAnnotations(descriptorPolicy);
@@ -402,6 +419,27 @@ public class EntityDescriptor<Solution_> {
             effectiveMovableEntitySelectionFilter = null;
         } else {
             effectiveMovableEntitySelectionFilter = SelectionFilter.compose(selectionFilterList);
+        }
+        createEffectivePlanningPinIndexReader();
+    }
+
+    private void createEffectivePlanningPinIndexReader() {
+        // Check inherited first
+        for (EntityDescriptor<Solution_> inheritedEntityDescriptor : inheritedEntityDescriptorList) {
+            if (inheritedEntityDescriptor.effectivePlanningPinToIndexReader != null) {
+                effectivePlanningPinToIndexReader = inheritedEntityDescriptor.effectivePlanningPinToIndexReader;
+                return;
+            }
+        }
+        if (declaredPinToIndexMemberAccessorList.isEmpty()) {
+            effectivePlanningPinToIndexReader = null;
+        } else if (declaredPinToIndexMemberAccessorList.size() == 1) {
+            MemberAccessor memberAccessor = declaredPinToIndexMemberAccessorList.get(0);
+            effectivePlanningPinToIndexReader = entity -> (int) memberAccessor.executeGetter(entity);
+        } else {
+            throw new IllegalStateException("The entityClass (" + entityClass
+                    + ") has multiple @" + PlanningPinToIndex.class.getSimpleName() + " annotated members ("
+                    + declaredPinToIndexMemberAccessorList + "). Only one is allowed.");
         }
     }
 
@@ -624,6 +662,14 @@ public class EntityDescriptor<Solution_> {
      */
     public boolean isEntityInitializedOrPinned(ScoreDirector<Solution_> scoreDirector, Object entity) {
         return isInitialized(entity) || !isMovable(scoreDirector, entity);
+    }
+
+    public PlanningPinToIndexReader getEffectivePlanningPinToIndexReader() {
+        return effectivePlanningPinToIndexReader;
+    }
+
+    public boolean supportsPinning() {
+        return hasEffectiveMovableEntitySelectionFilter() || effectivePlanningPinToIndexReader != null;
     }
 
     @Override

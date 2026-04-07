@@ -1,12 +1,16 @@
 package org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt.KOptUtils.getBetweenPredicate;
 
 import java.util.List;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
+import org.optaplanner.core.impl.domain.variable.list.ElementPosition;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListValue;
 import org.optaplanner.core.impl.util.Pair;
 
@@ -254,10 +258,27 @@ public class KOptUtilsTest {
             }
         }
 
+        @SuppressWarnings("unchecked")
+        ListVariableStateSupply<Object, Object, Object> supply = createMockSupply(originalTour);
+
         return new KOptDescriptor<>(tourArray,
                 incl,
                 item -> originalTour.get((originalTour.indexOf(item) + 1) % originalTour.size()),
-                getBetweenPredicate(originalTour::indexOf));
+                getBetweenPredicate(supply));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ListVariableStateSupply<Object, Object, Object> createMockSupply(
+            List<TestdataListValue> values) {
+        ListVariableStateSupply<Object, Object, Object> supply = mock(ListVariableStateSupply.class);
+        Object mockEntity = "mockEntity";
+        for (int i = 0; i < values.size(); i++) {
+            Object value = values.get(i);
+            when(supply.getInverseSingleton(value)).thenReturn(mockEntity);
+            when(supply.getIndex(value)).thenReturn(i);
+            when(supply.getElementPosition(value)).thenReturn(ElementPosition.of(mockEntity, i));
+        }
+        return supply;
     }
 
     private static int identityIndexOf(List<TestdataListValue> sourceList, TestdataListValue query) {

@@ -13,8 +13,7 @@ import java.util.stream.Stream;
 import org.optaplanner.core.api.function.TriConsumer;
 import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 
 /**
  * A list that delegates get and set operations to multiple delegates.
@@ -45,20 +44,19 @@ public final class MultipleDelegateList<T> implements List<T>, RandomAccess {
     }
 
     public int getIndexOfValue(ListVariableDescriptor<?> listVariableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply,
-            IndexVariableSupply indexVariableSupply,
+            ListVariableStateSupply<?, Object, Object> listVariableStateSupply,
             Object value) {
-        List<Object> entityList = listVariableDescriptor.getListVariable(inverseVariableSupply.getInverseSingleton(value));
+        List<Object> entityList = listVariableDescriptor.getListVariable(listVariableStateSupply.getInverseSingleton(value));
         for (int i = 0; i < delegates.length; i++) {
             if (delegates[i] == entityList) {
-                return offsets[i] + indexVariableSupply.getIndex(value);
+                return offsets[i] + listVariableStateSupply.getIndex(value);
             }
         }
         throw new IllegalArgumentException("Value (" + value + ") is not contained in any entity list");
     }
 
     public MultipleDelegateList<T> rebase(ListVariableDescriptor<?> variableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply, ScoreDirector<?> destinationScoreDirector) {
+            ListVariableStateSupply<?, Object, Object> listVariableStateSupply, ScoreDirector<?> destinationScoreDirector) {
         @SuppressWarnings("unchecked")
         List<T>[] out = new List[delegates.length];
         for (int i = 0; i < delegates.length; i++) {
@@ -66,7 +64,7 @@ public final class MultipleDelegateList<T> implements List<T>, RandomAccess {
             @SuppressWarnings("unchecked")
             List<T> rebasedDelegate = (List<T>) variableDescriptor.getListVariable(
                     destinationScoreDirector.lookUpWorkingObject(
-                            inverseVariableSupply.getInverseSingleton(delegate.get(0))));
+                            listVariableStateSupply.getInverseSingleton(delegate.get(0))));
             out[i] = rebasedDelegate;
         }
         return new MultipleDelegateList<>(out);

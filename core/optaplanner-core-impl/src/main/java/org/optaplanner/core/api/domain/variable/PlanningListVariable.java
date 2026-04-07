@@ -44,5 +44,14 @@ import org.optaplanner.core.api.domain.entity.PlanningEntity;
 public @interface PlanningListVariable {
     String[] valueRangeProviderRefs() default {};
 
-    // TODO value comparison: https://issues.redhat.com/browse/PLANNER-2542
+    /**
+     * When true, the solver is allowed to leave some values unassigned
+     * (not present in any entity's list variable).
+     * This enables overconstrained planning for list variables.
+     * <p>
+     * Default is false, meaning all values must be assigned to exactly one entity.
+     */
+    boolean allowsUnassignedValues() default false;
+
+    // TODO valueComparison: https://issues.redhat.com/browse/PLANNER-2542
 }

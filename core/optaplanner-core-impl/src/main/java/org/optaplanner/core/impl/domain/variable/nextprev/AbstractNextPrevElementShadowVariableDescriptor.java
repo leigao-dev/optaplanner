@@ -93,6 +93,11 @@ abstract class AbstractNextPrevElementShadowVariableDescriptor<Solution_> extend
     }
 
     @Override
+    public boolean isListVariableSource() {
+        return true;
+    }
+
+    @Override
     public Demand<?> getProvidedDemand() {
         throw new UnsupportedOperationException(
                 "Not implemented because no subsystems demand previous or next shadow variables.");

@@ -7,8 +7,7 @@ import java.util.Random;
 import java.util.stream.IntStream;
 
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.heuristic.move.NoChangeMove;
 import org.optaplanner.core.impl.heuristic.selector.common.iterator.UpcomingSelectionIterator;
@@ -18,8 +17,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
 
     private final Random workingRandom;
     private final ListVariableDescriptor<Solution_> listVariableDescriptor;
-    private final SingletonInverseVariableSupply inverseVariableSupply;
-    private final IndexVariableSupply indexVariableSupply;
+    private final ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply;
     private final EntityIndependentValueSelector<Node_> originSelector;
     private final EntityIndependentValueSelector<Node_> valueSelector;
     private final int minK;
@@ -29,8 +27,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
 
     public KOptListMoveIterator(Random workingRandom,
             ListVariableDescriptor<Solution_> listVariableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply,
-            IndexVariableSupply indexVariableSupply,
+            ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply,
             EntityIndependentValueSelector<Node_> originSelector,
             EntityIndependentValueSelector<Node_> valueSelector,
             int minK,
@@ -38,8 +35,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
             int[] pickedKDistribution) {
         this.workingRandom = workingRandom;
         this.listVariableDescriptor = listVariableDescriptor;
-        this.inverseVariableSupply = inverseVariableSupply;
-        this.indexVariableSupply = indexVariableSupply;
+        this.listVariableStateSupply = listVariableStateSupply;
         this.originSelector = originSelector;
         this.valueSelector = valueSelector;
         this.minK = minK;
@@ -69,7 +65,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
             // Was unable to find a K-Opt move
             return new NoChangeMove<>();
         }
-        return descriptor.getKOptListMove(listVariableDescriptor, indexVariableSupply, inverseVariableSupply);
+        return descriptor.getKOptListMove(listVariableDescriptor, listVariableStateSupply);
     }
 
     private TwoOptListMove<Solution_> pickTwoOptMove() {
@@ -82,16 +78,16 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
         Object firstValue = originIterator.next();
         Object secondValue = valueIterator.next();
 
-        Object firstEntity = inverseVariableSupply.getInverseSingleton(firstValue);
-        Object secondEntity = inverseVariableSupply.getInverseSingleton(secondValue);
+        Object firstEntity = listVariableStateSupply.getInverseSingleton(firstValue);
+        Object secondEntity = listVariableStateSupply.getInverseSingleton(secondValue);
 
         return new TwoOptListMove<>(listVariableDescriptor, firstEntity, secondEntity,
-                indexVariableSupply.getIndex(firstValue), indexVariableSupply.getIndex(secondValue));
+                listVariableStateSupply.getIndex(firstValue), listVariableStateSupply.getIndex(secondValue));
     }
 
     @SuppressWarnings("unchecked")
     private Iterator<Node_> getValuesOnSelectedEntitiesIterator(Node_[] pickedValues) {
-        EntityOrderInfo entityOrderInfo = new EntityOrderInfo(pickedValues, inverseVariableSupply, listVariableDescriptor);
+        EntityOrderInfo entityOrderInfo = new EntityOrderInfo(pickedValues, listVariableStateSupply);
         IntStream pickedEntityIndexStream = workingRandom.ints(0, entityOrderInfo.entities.length);
         return (Iterator<Node_>) pickedEntityIndexStream
                 .mapToObj(index -> {
@@ -110,7 +106,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
         pickedValues[1] = originIterator.next();
         int remainingAttempts = 20;
         while (remainingAttempts > 0
-                && listVariableDescriptor.getListSize(inverseVariableSupply.getInverseSingleton(pickedValues[1])) < 2) {
+                && listVariableDescriptor.getListSize(listVariableStateSupply.getInverseSingleton(pickedValues[1])) < 2) {
             pickedValues[1] = originIterator.next();
             remainingAttempts--;
         }
@@ -120,7 +116,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
             return null;
         }
 
-        EntityOrderInfo entityOrderInfo = new EntityOrderInfo(pickedValues, inverseVariableSupply, listVariableDescriptor);
+        EntityOrderInfo entityOrderInfo = new EntityOrderInfo(pickedValues, listVariableStateSupply);
         pickedValues[2] = workingRandom.nextBoolean() ? getNodeSuccessor(entityOrderInfo, pickedValues[1])
                 : getNodePredecessor(entityOrderInfo, pickedValues[1]);
 
@@ -145,7 +141,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
         while (remainingAttempts > 0) {
             nextRemovedEdgePoint = valueIterator.next();
             EntityOrderInfo newEntityOrderInfo =
-                    entityOrderInfo.withNewNode(nextRemovedEdgePoint, listVariableDescriptor, inverseVariableSupply);
+                    entityOrderInfo.withNewNode(nextRemovedEdgePoint, listVariableStateSupply);
             while (nextRemovedEdgePoint == getNodePredecessor(newEntityOrderInfo, previousRemovedEdgeEndpoint) ||
                     nextRemovedEdgePoint == getNodeSuccessor(newEntityOrderInfo, previousRemovedEdgeEndpoint) ||
                     isEdgeAlreadyAdded(pickedValues, previousRemovedEdgeEndpoint, nextRemovedEdgePoint, pickedSoFar - 2) ||
@@ -160,7 +156,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
                 }
                 nextRemovedEdgePoint = valueIterator.next();
                 newEntityOrderInfo =
-                        entityOrderInfo.withNewNode(nextRemovedEdgePoint, listVariableDescriptor, inverseVariableSupply);
+                        entityOrderInfo.withNewNode(nextRemovedEdgePoint, listVariableStateSupply);
                 remainingAttempts--;
             }
             remainingAttempts--;
@@ -196,13 +192,9 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
             } else {
                 KOptDescriptor<Node_> descriptor = new KOptDescriptor<>(pickedValues,
                         KOptUtils.getMultiEntitySuccessorFunction(pickedValues,
-                                listVariableDescriptor,
-                                inverseVariableSupply,
-                                indexVariableSupply),
+                                listVariableStateSupply),
                         KOptUtils.getMultiEntityBetweenPredicate(pickedValues,
-                                listVariableDescriptor,
-                                inverseVariableSupply,
-                                indexVariableSupply));
+                                listVariableStateSupply));
                 if (descriptor.isFeasible()) {
                     return descriptor;
                 } else {
@@ -326,13 +318,9 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
                     2 * k + 1;
             return new KOptDescriptor<>(removedEdges, addedEdgeToOtherEndpoint,
                     KOptUtils.getMultiEntitySuccessorFunction(removedEdges,
-                            listVariableDescriptor,
-                            inverseVariableSupply,
-                            indexVariableSupply),
+                            listVariableStateSupply),
                     KOptUtils.getMultiEntityBetweenPredicate(removedEdges,
-                            listVariableDescriptor,
-                            inverseVariableSupply,
-                            indexVariableSupply));
+                            listVariableStateSupply));
         }
         return originalMove;
     }
@@ -373,10 +361,10 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
     }
 
     private int getSegmentSize(EntityOrderInfo entityOrderInfo, Object from, Object to) {
-        int startEntityIndex = entityOrderInfo.entityToEntityIndex.get(inverseVariableSupply.getInverseSingleton(from));
-        int endEntityIndex = entityOrderInfo.entityToEntityIndex.get(inverseVariableSupply.getInverseSingleton(to));
-        int startIndex = entityOrderInfo.offsets[startEntityIndex] + indexVariableSupply.getIndex(from);
-        int endIndex = entityOrderInfo.offsets[endEntityIndex] + indexVariableSupply.getIndex(to);
+        int startEntityIndex = entityOrderInfo.entityToEntityIndex.get(listVariableStateSupply.getInverseSingleton(from));
+        int endEntityIndex = entityOrderInfo.entityToEntityIndex.get(listVariableStateSupply.getInverseSingleton(to));
+        int startIndex = entityOrderInfo.offsets[startEntityIndex] + listVariableStateSupply.getIndex(from);
+        int endIndex = entityOrderInfo.offsets[endEntityIndex] + listVariableStateSupply.getIndex(to);
 
         if (startIndex <= endIndex) {
             return endIndex - startIndex;
@@ -410,20 +398,20 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
     }
 
     private boolean isNodeEndpointOfList(Object node) {
-        int index = indexVariableSupply.getIndex(node);
-        int size = listVariableDescriptor.getListSize(inverseVariableSupply.getInverseSingleton(node));
+        int index = listVariableStateSupply.getIndex(node);
+        int size = listVariableDescriptor.getListSize(listVariableStateSupply.getInverseSingleton(node));
         return index == 0 || (index == size - 1);
     }
 
     private Node_ getNodeSuccessor(EntityOrderInfo entityOrderInfo, Node_ node) {
-        return entityOrderInfo.successor(node, listVariableDescriptor, indexVariableSupply, inverseVariableSupply);
+        return entityOrderInfo.successor(node, listVariableStateSupply);
     }
 
     private Node_ getNodePredecessor(EntityOrderInfo entityOrderInfo, Node_ node) {
-        return entityOrderInfo.predecessor(node, listVariableDescriptor, indexVariableSupply, inverseVariableSupply);
+        return entityOrderInfo.predecessor(node, listVariableStateSupply);
     }
 
     private boolean isMiddleNodeBetween(EntityOrderInfo entityOrderInfo, Node_ start, Node_ middle, Node_ end) {
-        return entityOrderInfo.between(start, middle, end, indexVariableSupply, inverseVariableSupply);
+        return entityOrderInfo.between(start, middle, end, listVariableStateSupply);
     }
 }
