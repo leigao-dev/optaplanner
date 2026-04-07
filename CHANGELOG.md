@@ -2,6 +2,25 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.2.0] - 2026-04-07
+
+### Changed
+- ListVariableStateSupply 统一接口迁移（SingletonInverseVariableSupply + IndexVariableSupply → 单一供给）
+- jaxb2-maven-plugin 升级至 4.1.0（JDK 17 兼容）
+
+### Added
+- `PlanningPinToIndex` 注解支持（list 元素固定）
+- `ListVariableStateSupply` 接口及实现
+- `allowsUnassignedValues` 概率处理
+- 新增测试：`ListChangeMoveSelectorPinningTest`, `AllowsUnassignedValuesListVariableSolverTest`
+
+### Fixed
+- `KOptListMoveIteratorTest` mock 缺失修复
+
+### Notes
+- 1790 tests, 0 failures
+- 源码基线：OptaPlanner 9.44.0.Final
+
 ## [1.1.0] - 2026-04-02
 
 ### Added
