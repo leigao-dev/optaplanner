@@ -17,8 +17,8 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
+import org.optaplanner.core.impl.domain.variable.list.ElementPosition;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
 
 public class KOptListMoveIteratorTest {
@@ -33,8 +33,7 @@ public class KOptListMoveIteratorTest {
         KOptListMoveIterator<Object, Object> kOptListMoveIterator;
         Random workingRandom;
         ListVariableDescriptor<Object> listVariableDescriptor;
-        SingletonInverseVariableSupply inverseVariableSupply;
-        IndexVariableSupply indexVariableSupply;
+        ListVariableStateSupply<Object, Object, Object> listVariableStateSupply;
         EntityIndependentValueSelector<Object> originSelector;
         EntityIndependentValueSelector<Object> valueSelector;
     }
@@ -51,15 +50,13 @@ public class KOptListMoveIteratorTest {
         }
         result.workingRandom = mock(Random.class);
         result.listVariableDescriptor = mock(ListVariableDescriptor.class);
-        result.inverseVariableSupply = mock(SingletonInverseVariableSupply.class);
-        result.indexVariableSupply = mock(IndexVariableSupply.class);
+        result.listVariableStateSupply = mock(ListVariableStateSupply.class);
         result.originSelector = mock(EntityIndependentValueSelector.class);
         result.valueSelector = mock(EntityIndependentValueSelector.class);
         result.kOptListMoveIterator = new KOptListMoveIterator<>(
                 result.workingRandom,
                 result.listVariableDescriptor,
-                result.inverseVariableSupply,
-                result.indexVariableSupply,
+                result.listVariableStateSupply,
                 result.originSelector,
                 result.valueSelector,
                 minK,
@@ -129,17 +126,22 @@ public class KOptListMoveIteratorTest {
             entityList.add(0, entity + "-start");
             entityList.add(entity + "-end");
             when(mocks.listVariableDescriptor.getListVariable(entity)).thenReturn(entityList);
+            when(mocks.listVariableDescriptor.getFirstUnpinnedIndex(entity)).thenReturn(0);
 
             entityToList.put(entity, entityList);
             entityToOffset.put(entity, 1);
 
             for (int i = 0; i < entityList.size(); i++) {
-                when(mocks.inverseVariableSupply.getInverseSingleton(entityList.get(i))).thenReturn(entity);
-                when(mocks.indexVariableSupply.getIndex(entityList.get(i))).thenReturn(i);
+                when(mocks.listVariableStateSupply.getInverseSingleton(entityList.get(i))).thenReturn(entity);
+                when(mocks.listVariableStateSupply.getIndex(entityList.get(i))).thenReturn(i);
+                when(mocks.listVariableStateSupply.getElementPosition(entityList.get(i)))
+                        .thenReturn(ElementPosition.of(entity, i));
             }
             when(mocks.listVariableDescriptor.getListSize(entity)).thenReturn(entityList.size());
             offset += listSize;
         }
+
+        when(mocks.listVariableStateSupply.getListVariableDescriptor()).thenReturn(mocks.listVariableDescriptor);
 
         when(mocks.workingRandom.nextBoolean()).thenReturn(true);
 
@@ -221,17 +223,22 @@ public class KOptListMoveIteratorTest {
             entityList.add(0, entity + "-start");
             entityList.add(entity + "-end");
             when(mocks.listVariableDescriptor.getListVariable(entity)).thenReturn(entityList);
+            when(mocks.listVariableDescriptor.getFirstUnpinnedIndex(entity)).thenReturn(0);
 
             entityToList.put(entity, entityList);
             entityToOffset.put(entity, 1);
 
             for (int i = 0; i < entityList.size(); i++) {
-                when(mocks.inverseVariableSupply.getInverseSingleton(entityList.get(i))).thenReturn(entity);
-                when(mocks.indexVariableSupply.getIndex(entityList.get(i))).thenReturn(i);
+                when(mocks.listVariableStateSupply.getInverseSingleton(entityList.get(i))).thenReturn(entity);
+                when(mocks.listVariableStateSupply.getIndex(entityList.get(i))).thenReturn(i);
+                when(mocks.listVariableStateSupply.getElementPosition(entityList.get(i)))
+                        .thenReturn(ElementPosition.of(entity, i));
             }
             when(mocks.listVariableDescriptor.getListSize(entity)).thenReturn(entityList.size());
             offset += listSize;
         }
+
+        when(mocks.listVariableStateSupply.getListVariableDescriptor()).thenReturn(mocks.listVariableDescriptor);
 
         when(mocks.workingRandom.nextBoolean()).thenReturn(true);
 

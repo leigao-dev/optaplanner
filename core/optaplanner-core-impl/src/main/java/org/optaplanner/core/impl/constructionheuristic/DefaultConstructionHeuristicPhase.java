@@ -4,8 +4,13 @@ import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.impl.constructionheuristic.decider.ConstructionHeuristicDecider;
 import org.optaplanner.core.impl.constructionheuristic.placer.EntityPlacer;
 import org.optaplanner.core.impl.constructionheuristic.placer.Placement;
+import org.optaplanner.core.impl.constructionheuristic.placer.QueuedValuePlacer;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicPhaseScope;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicStepScope;
+import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
+import org.optaplanner.core.impl.domain.variable.supply.SupplyManager;
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.phase.AbstractPhase;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
@@ -42,6 +47,13 @@ public class DefaultConstructionHeuristicPhase<Solution_> extends AbstractPhase<
         ConstructionHeuristicPhaseScope<Solution_> phaseScope = new ConstructionHeuristicPhaseScope<>(solverScope);
         phaseStarted(phaseScope);
 
+        // Calculate max step count for list variable with allowsUnassignedValues.
+        // This prevents infinite loops in Construction Heuristic when NoChangeMove is selected
+        // repeatedly for unassigned values.
+        int maxStepCount = calculateMaxStepCount(solverScope);
+        boolean hasStepLimit = maxStepCount >= 0;
+        int stepIndex = 0;
+
         for (Placement<Solution_> placement : entityPlacer) {
             ConstructionHeuristicStepScope<Solution_> stepScope = new ConstructionHeuristicStepScope<>(phaseScope);
             stepStarted(stepScope);
@@ -69,11 +81,53 @@ public class DefaultConstructionHeuristicPhase<Solution_> extends AbstractPhase<
             doStep(stepScope);
             stepEnded(stepScope);
             phaseScope.setLastCompletedStepScope(stepScope);
+            stepIndex++;
+
+            // Check step limit for list variable with allowsUnassignedValues.
+            if (hasStepLimit && stepIndex >= maxStepCount) {
+                logger.debug("{}    Construction Heuristic reached max step count ({}). Terminating phase early.",
+                        logIndentation, maxStepCount);
+                break;
+            }
+
             if (phaseTermination.isPhaseTerminated(phaseScope)) {
                 break;
             }
         }
         phaseEnded(phaseScope);
+    }
+
+    /**
+     * Calculates the maximum number of steps for Construction Heuristic.
+     * For list variables with allowsUnassignedValues=true, this is the initial count of unassigned values.
+     * Returns -1 if no limit should be applied.
+     */
+    private int calculateMaxStepCount(SolverScope<Solution_> solverScope) {
+        // Only apply step limit for QueuedValuePlacer with list variable.
+        if (!(entityPlacer instanceof QueuedValuePlacer)) {
+            return -1;
+        }
+
+        QueuedValuePlacer<Solution_> queuedValuePlacer = (QueuedValuePlacer<Solution_>) entityPlacer;
+        if (!queuedValuePlacer.isListVariablePlacer()) {
+            return -1;
+        }
+
+        ListVariableDescriptor<Solution_> listVariableDescriptor = queuedValuePlacer.getListVariableDescriptor();
+        if (listVariableDescriptor == null || !listVariableDescriptor.allowsUnassignedValues()) {
+            return -1;
+        }
+
+        // Get the unassigned count from ListVariableStateSupply.
+        SupplyManager supplyManager = solverScope.getScoreDirector().getSupplyManager();
+        ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply =
+                supplyManager.demand(new ListVariableStateDemand<>(listVariableDescriptor));
+
+        int unassignedCount = listVariableStateSupply.getUnassignedCount();
+        logger.debug("{}    Construction Heuristic max step count for list variable: {}",
+                logIndentation, unassignedCount);
+
+        return unassignedCount;
     }
 
     private void doStep(ConstructionHeuristicStepScope<Solution_> stepScope) {

@@ -1,5 +1,6 @@
 package org.optaplanner.core.impl.heuristic.selector.list;
 
+import static org.optaplanner.core.api.solver.SolutionManager.updateShadowVariables;
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.phaseStarted;
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.solvingStarted;
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.stepStarted;
@@ -8,10 +9,14 @@ import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.m
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockEntitySelector;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockNeverEndingEntityIndependentValueSelector;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertAllCodesOfIterableSelector;
+import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertAllCodesOfIterator;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertCodesOfNeverEndingIterableSelector;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertEmptyNeverEndingIterableSelector;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.verifyPhaseLifecycle;
 import static org.optaplanner.core.impl.testdata.util.PlannerTestUtils.mockScoreDirector;
+
+import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
@@ -24,6 +29,9 @@ import org.optaplanner.core.impl.solver.scope.SolverScope;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListEntity;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListSolution;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListValue;
+import org.optaplanner.core.impl.testdata.domain.list.pinned.TestdataPinnedListValue;
+import org.optaplanner.core.impl.testdata.domain.list.pinned.TestdataPinnedWithIndexListEntity;
+import org.optaplanner.core.impl.testdata.domain.list.pinned.TestdataPinnedWithIndexListSolution;
 import org.optaplanner.core.impl.testutil.TestRandom;
 
 class ElementDestinationSelectorTest {
@@ -159,6 +167,88 @@ class ElementDestinationSelectorTest {
         solvingStarted(randomSelector, scoreDirector, random);
         // Do not assert all codes to prevent exhausting the iterator.
         assertCodesOfNeverEndingIterableSelector(randomSelector, 2, "A[0]");
+    }
+
+    @Test
+    void notEmptyIfThereAreEntitiesWithPinning() {
+        TestdataPinnedListValue b0 = new TestdataPinnedListValue("B0");
+        TestdataPinnedListValue b1 = new TestdataPinnedListValue("B1");
+        TestdataPinnedWithIndexListEntity a = TestdataPinnedWithIndexListEntity.createWithValues("A");
+        a.setPinToIndex(0);
+        TestdataPinnedWithIndexListEntity b = TestdataPinnedWithIndexListEntity.createWithValues("B", b0, b1);
+        b.setPinToIndex(1); // B0 will be ignored.
+        TestdataPinnedWithIndexListSolution solution = new TestdataPinnedWithIndexListSolution();
+        solution.setEntityList(List.of(a, b));
+        solution.setValueList(List.of(b0, b1));
+        updateShadowVariables(solution);
+
+        InnerScoreDirector<TestdataPinnedWithIndexListSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataPinnedWithIndexListSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        EntitySelector<TestdataPinnedWithIndexListSolution> entitySelector =
+                org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockEntitySelector(
+                        TestdataPinnedWithIndexListEntity.buildEntityDescriptor(), a, b);
+        EntityIndependentValueSelector<TestdataPinnedWithIndexListSolution> valueSelector =
+                org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockEntityIndependentValueSelector(
+                        TestdataPinnedWithIndexListEntity.buildVariableDescriptorForValueList());
+
+        ElementDestinationSelector<TestdataPinnedWithIndexListSolution> originalSelector = new ElementDestinationSelector<>(
+                entitySelector, valueSelector, false);
+        assertAllCodesOfIterableSelector(originalSelector, 2, "A[0]", "B[1]");
+
+        ElementDestinationSelector<TestdataPinnedWithIndexListSolution> randomSelector = new ElementDestinationSelector<>(
+                entitySelector, valueSelector, true);
+        TestRandom random = new TestRandom(0, 1);
+
+        solvingStarted(randomSelector, scoreDirector, random);
+        assertCodesOfNeverEndingIterableSelector(randomSelector, 2, "A[0]");
+        random.assertIntBoundJustRequested(2);
+    }
+
+    @Test
+    void randomFullyPinned() {
+        TestdataPinnedListValue v1 = new TestdataPinnedListValue("1");
+        TestdataPinnedListValue v2 = new TestdataPinnedListValue("2");
+        TestdataPinnedListValue v3 = new TestdataPinnedListValue("3");
+        TestdataPinnedWithIndexListEntity a = TestdataPinnedWithIndexListEntity.createWithValues("A", v1, v2);
+        a.setPinToIndex(2);
+        TestdataPinnedWithIndexListEntity b = TestdataPinnedWithIndexListEntity.createWithValues("B");
+        TestdataPinnedWithIndexListEntity c = TestdataPinnedWithIndexListEntity.createWithValues("C", v3);
+        c.setPinned(true);
+
+        TestdataPinnedWithIndexListSolution solution = new TestdataPinnedWithIndexListSolution();
+        solution.setEntityList(List.of(a, b, c));
+        solution.setValueList(List.of(v1, v2, v3));
+        updateShadowVariables(solution);
+
+        InnerScoreDirector<TestdataPinnedWithIndexListSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataPinnedWithIndexListSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        EntitySelector<TestdataPinnedWithIndexListSolution> entitySelector =
+                org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockEntitySelector(
+                        TestdataPinnedWithIndexListEntity.buildEntityDescriptor(), a, b);
+        EntityIndependentValueSelector<TestdataPinnedWithIndexListSolution> valueSelector =
+                org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockEntityIndependentValueSelector(
+                        TestdataPinnedWithIndexListEntity.buildVariableDescriptorForValueList(), v3, v2, v1);
+        // Simulate a filtered selector that reports values but is exhausted when iterated.
+        org.mockito.Mockito.when(valueSelector.iterator()).thenReturn(Collections.emptyIterator());
+        org.mockito.Mockito.when(valueSelector.endingIterator(null)).thenReturn(Collections.emptyIterator());
+
+        ElementDestinationSelector<TestdataPinnedWithIndexListSolution> selector = new ElementDestinationSelector<>(
+                entitySelector, valueSelector, true);
+
+        TestRandom random = new TestRandom(
+                0, // => A[2]
+                4, // => filtered value path => fallback to unassigned
+                -1); // (not tested)
+
+        SolverScope<TestdataPinnedWithIndexListSolution> solverScope =
+                solvingStarted(selector, scoreDirector, random);
+
+        assertAllCodesOfIterator(selector.iterator(), "A[2]", "B[0]");
+        random.assertIntBoundJustRequested(5);
     }
 
     @Test

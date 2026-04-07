@@ -8,8 +8,8 @@ import java.util.function.Function;
 import org.apache.commons.math3.util.CombinatoricsUtils;
 import org.optaplanner.core.api.function.TriPredicate;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
+import org.optaplanner.core.impl.domain.variable.list.ElementPosition;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.util.Pair;
 
 final class KOptUtils {
@@ -108,12 +108,12 @@ final class KOptUtils {
     @SuppressWarnings("unchecked")
     public static <Node_> Function<Node_, Node_> getSuccessorFunction(
             ListVariableDescriptor<?> listVariableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply,
-            IndexVariableSupply indexVariableSupply) {
+            ListVariableStateSupply<?, Object, Object> listVariableStateSupply) {
         return (node) -> {
             List<Node_> valueList =
-                    (List<Node_>) listVariableDescriptor.getListVariable(inverseVariableSupply.getInverseSingleton(node));
-            int index = indexVariableSupply.getIndex(node);
+                    (List<Node_>) listVariableDescriptor.getListVariable(listVariableStateSupply.getInverseSingleton(node));
+            ElementPosition pos = listVariableStateSupply.getElementPosition(node);
+            int index = pos instanceof ElementPosition.UnassignedElement ? -1 : ((ElementPosition.PositionInList) pos).index();
             if (index == valueList.size() - 1) {
                 return valueList.get(0);
             } else {
@@ -124,18 +124,27 @@ final class KOptUtils {
 
     public static <Node_> Function<Node_, Node_> getMultiEntitySuccessorFunction(
             Node_[] pickedValues,
-            ListVariableDescriptor<?> listVariableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply,
-            IndexVariableSupply indexVariableSupply) {
-        EntityOrderInfo entityOrderInfo = new EntityOrderInfo(pickedValues, inverseVariableSupply, listVariableDescriptor);
-        return node -> entityOrderInfo.successor(node, listVariableDescriptor, indexVariableSupply, inverseVariableSupply);
+            ListVariableStateSupply<?, Object, Object> listVariableStateSupply) {
+        EntityOrderInfo entityOrderInfo = new EntityOrderInfo(pickedValues, listVariableStateSupply);
+        return node -> entityOrderInfo.successor(node, listVariableStateSupply);
     }
 
-    public static <Node_> TriPredicate<Node_, Node_, Node_> getBetweenPredicate(IndexVariableSupply indexVariableSupply) {
+    public static <Node_> TriPredicate<Node_, Node_, Node_> getBetweenPredicate(
+            ListVariableStateSupply<?, Object, Object> listVariableStateSupply) {
         return (start, middle, end) -> {
-            int startIndex = indexVariableSupply.getIndex(start);
-            int middleIndex = indexVariableSupply.getIndex(middle);
-            int endIndex = indexVariableSupply.getIndex(end);
+            ElementPosition startPos = listVariableStateSupply.getElementPosition(start);
+            ElementPosition middlePos = listVariableStateSupply.getElementPosition(middle);
+            ElementPosition endPos = listVariableStateSupply.getElementPosition(end);
+
+            if (startPos instanceof ElementPosition.UnassignedElement ||
+                    middlePos instanceof ElementPosition.UnassignedElement ||
+                    endPos instanceof ElementPosition.UnassignedElement) {
+                return false;
+            }
+
+            int startIndex = ((ElementPosition.PositionInList) startPos).index();
+            int middleIndex = ((ElementPosition.PositionInList) middlePos).index();
+            int endIndex = ((ElementPosition.PositionInList) endPos).index();
 
             if (startIndex <= endIndex) {
                 // test middleIndex in [startIndex, endIndex]
@@ -148,11 +157,9 @@ final class KOptUtils {
     }
 
     public static <Node_> TriPredicate<Node_, Node_, Node_> getMultiEntityBetweenPredicate(Node_[] pickedValues,
-            ListVariableDescriptor<?> listVariableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply,
-            IndexVariableSupply indexVariableSupply) {
-        EntityOrderInfo entityOrderInfo = new EntityOrderInfo(pickedValues, inverseVariableSupply, listVariableDescriptor);
-        return (start, middle, end) -> entityOrderInfo.between(start, middle, end, indexVariableSupply, inverseVariableSupply);
+            ListVariableStateSupply<?, Object, Object> listVariableStateSupply) {
+        EntityOrderInfo entityOrderInfo = new EntityOrderInfo(pickedValues, listVariableStateSupply);
+        return (start, middle, end) -> entityOrderInfo.between(start, middle, end, listVariableStateSupply);
     }
 
     public static void flipSubarray(int[] array, int fromIndexInclusive, int toIndexExclusive) {

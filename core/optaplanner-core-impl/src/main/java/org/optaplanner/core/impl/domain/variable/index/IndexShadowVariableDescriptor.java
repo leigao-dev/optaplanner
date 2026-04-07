@@ -14,6 +14,7 @@ import org.optaplanner.core.impl.domain.policy.DescriptorPolicy;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ShadowVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.VariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.list.ExternalizedListVariableStateSupply;
 import org.optaplanner.core.impl.domain.variable.listener.VariableListenerWithSources;
 import org.optaplanner.core.impl.domain.variable.supply.SupplyManager;
 
@@ -94,19 +95,23 @@ public class IndexShadowVariableDescriptor<Solution_> extends ShadowVariableDesc
     }
 
     @Override
+    public boolean isListVariableSource() {
+        return true;
+    }
+
+    @Override
     public Collection<Class<? extends AbstractVariableListener>> getVariableListenerClasses() {
-        return Collections.singleton(IndexVariableListener.class);
+        return Collections.singleton(ExternalizedListVariableStateSupply.class);
     }
 
     @Override
     public IndexVariableDemand<Solution_> getProvidedDemand() {
-        return new IndexVariableDemand<>(sourceVariableDescriptor);
+        throw new UnsupportedOperationException("Impossible state: Handled by ListVariableStateSupply.");
     }
 
     @Override
     public Iterable<VariableListenerWithSources<Solution_>> buildVariableListeners(SupplyManager supplyManager) {
-        return new VariableListenerWithSources<>(new IndexVariableListener<>(this, sourceVariableDescriptor),
-                sourceVariableDescriptor).toCollection();
+        throw new UnsupportedOperationException("Impossible state: Handled by ListVariableStateSupply.");
     }
 
     @Override

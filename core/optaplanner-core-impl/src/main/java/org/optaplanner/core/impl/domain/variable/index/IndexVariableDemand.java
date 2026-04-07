@@ -1,6 +1,7 @@
 package org.optaplanner.core.impl.domain.variable.index;
 
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateDemand;
 import org.optaplanner.core.impl.domain.variable.supply.AbstractVariableDescriptorBasedDemand;
 import org.optaplanner.core.impl.domain.variable.supply.SupplyManager;
 
@@ -11,13 +12,9 @@ public final class IndexVariableDemand<Solution_>
         super(sourceVariableDescriptor);
     }
 
-    // ************************************************************************
-    // Creation method
-    // ************************************************************************
-
     @Override
     public IndexVariableSupply createExternalizedSupply(SupplyManager supplyManager) {
-        return new ExternalizedIndexVariableSupply<>((ListVariableDescriptor<Solution_>) variableDescriptor);
+        return supplyManager.demand(new ListVariableStateDemand<>((ListVariableDescriptor<Solution_>) variableDescriptor));
     }
 
 }

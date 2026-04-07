@@ -3,9 +3,11 @@ package org.optaplanner.core.impl.constructionheuristic.placer;
 import java.util.Collections;
 import java.util.Iterator;
 
+import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.heuristic.selector.common.iterator.UpcomingSelectionIterator;
 import org.optaplanner.core.impl.heuristic.selector.move.MoveSelector;
+import org.optaplanner.core.impl.heuristic.selector.move.generic.list.ListChangeMoveSelector;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
 
 public class QueuedValuePlacer<Solution_> extends AbstractEntityPlacer<Solution_> implements EntityPlacer<Solution_> {
@@ -19,6 +21,31 @@ public class QueuedValuePlacer<Solution_> extends AbstractEntityPlacer<Solution_
         this.moveSelector = moveSelector;
         phaseLifecycleSupport.addEventListener(valueSelector);
         phaseLifecycleSupport.addEventListener(moveSelector);
+    }
+
+    /**
+     * Returns true if this placer is used for list variable with ListChangeMoveSelector.
+     * This is used by DefaultConstructionHeuristicPhase to determine if step count limiting
+     * should be applied to prevent infinite loops when allowsUnassignedValues is enabled.
+     *
+     * @return true if the move selector is a ListChangeMoveSelector for a list variable
+     */
+    public boolean isListVariablePlacer() {
+        if (!(moveSelector instanceof ListChangeMoveSelector)) {
+            return false;
+        }
+        // Check if the value selector is for a list variable.
+        return valueSelector.getVariableDescriptor() instanceof ListVariableDescriptor;
+    }
+
+    /**
+     * Returns the list variable descriptor if this is a list variable placer, null otherwise.
+     */
+    public ListVariableDescriptor<Solution_> getListVariableDescriptor() {
+        if (!isListVariablePlacer()) {
+            return null;
+        }
+        return (ListVariableDescriptor<Solution_>) valueSelector.getVariableDescriptor();
     }
 
     @Override

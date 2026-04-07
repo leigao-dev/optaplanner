@@ -4,6 +4,7 @@ import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.config.constructionheuristic.decider.forager.ConstructionHeuristicPickEarlyType;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicMoveScope;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicStepScope;
+import org.optaplanner.core.impl.heuristic.move.NoChangeMove;
 
 public class DefaultConstructionHeuristicForager<Solution_> extends AbstractConstructionHeuristicForager<Solution_> {
 
@@ -40,9 +41,18 @@ public class DefaultConstructionHeuristicForager<Solution_> extends AbstractCons
     public void addMove(ConstructionHeuristicMoveScope<Solution_> moveScope) {
         selectedMoveCount++;
         checkPickEarly(moveScope);
-        if (maxScoreMoveScope == null || moveScope.getScore().compareTo(maxScoreMoveScope.getScore()) > 0) {
+        if (maxScoreMoveScope == null || isBetterScore(moveScope.getScore(), maxScoreMoveScope.getScore())) {
             maxScoreMoveScope = moveScope;
         }
+    }
+
+    /**
+     * Compares scores, treating NoChangeMove (which leaves values unassigned) as fully initialized
+     * for comparison purposes. This allows CH to legitimately choose "not to assign" when
+     * allowsUnassignedValues is enabled and assignment would decrease the score.
+     */
+    private boolean isBetterScore(Score newScore, Score existingScore) {
+        return newScore.withInitScore(0).compareTo(existingScore.withInitScore(0)) > 0;
     }
 
     protected void checkPickEarly(ConstructionHeuristicMoveScope<Solution_> moveScope) {

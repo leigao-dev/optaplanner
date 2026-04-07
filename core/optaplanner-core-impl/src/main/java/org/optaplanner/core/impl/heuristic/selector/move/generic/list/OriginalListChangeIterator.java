@@ -8,6 +8,7 @@ import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescript
 import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
 import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
 import org.optaplanner.core.impl.heuristic.move.Move;
+import org.optaplanner.core.impl.heuristic.move.NoChangeMove;
 import org.optaplanner.core.impl.heuristic.selector.common.iterator.UpcomingSelectionIterator;
 import org.optaplanner.core.impl.heuristic.selector.list.DestinationSelector;
 import org.optaplanner.core.impl.heuristic.selector.list.ElementRef;
@@ -57,6 +58,12 @@ public class OriginalListChangeIterator<Solution_> extends UpcomingSelectionIter
         }
 
         ElementRef destination = destinationIterator.next();
+        if (destination.isUnassigned()) {
+            if (upcomingSourceEntity == null && upcomingSourceIndex == null) {
+                return new NoChangeMove<>();
+            }
+            return new ListUnassignMove<>(listVariableDescriptor, upcomingSourceEntity, upcomingSourceIndex);
+        }
 
         if (upcomingSourceEntity == null && upcomingSourceIndex == null) {
             return new ListAssignMove<>(
@@ -65,8 +72,6 @@ public class OriginalListChangeIterator<Solution_> extends UpcomingSelectionIter
                     destination.getEntity(),
                     destination.getIndex());
         }
-
-        // No need to generate ListUnassignMove because they are only used as undo moves.
 
         return new ListChangeMove<>(
                 listVariableDescriptor,

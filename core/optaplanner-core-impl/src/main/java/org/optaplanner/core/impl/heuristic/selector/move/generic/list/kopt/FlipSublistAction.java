@@ -4,8 +4,8 @@ import java.util.Collections;
 import java.util.List;
 
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonListInverseVariableDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 
 /**
@@ -24,23 +24,20 @@ final class FlipSublistAction {
 
     private final MultipleDelegateList<Object> combinedList;
 
-    private final SingletonInverseVariableSupply inverseVariableSupply;
     private final int fromIndexInclusive;
     private final int toIndexExclusive;
 
     public FlipSublistAction(ListVariableDescriptor<?> variableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply,
             MultipleDelegateList<Object> combinedList,
             int fromIndexInclusive, int toIndexExclusive) {
         this.variableDescriptor = variableDescriptor;
-        this.inverseVariableSupply = inverseVariableSupply;
         this.combinedList = combinedList;
         this.fromIndexInclusive = fromIndexInclusive;
         this.toIndexExclusive = toIndexExclusive;
     }
 
     FlipSublistAction createUndoMove() {
-        return new FlipSublistAction(variableDescriptor, inverseVariableSupply,
+        return new FlipSublistAction(variableDescriptor,
                 combinedList,
                 fromIndexInclusive,
                 toIndexExclusive);
@@ -62,12 +59,13 @@ final class FlipSublistAction {
         flipSublist(combinedList, fromIndexInclusive, toIndexExclusive);
     }
 
+    @SuppressWarnings("unchecked")
     public FlipSublistAction rebase(InnerScoreDirector<?, ?> destinationScoreDirector) {
-        SingletonInverseVariableSupply newInverseVariableSupply = destinationScoreDirector.getSupplyManager()
-                .demand(new SingletonListInverseVariableDemand<>(variableDescriptor));
+        ListVariableStateSupply<?, Object, Object> newListVariableStateSupply =
+                (ListVariableStateSupply<?, Object, Object>) destinationScoreDirector.getSupplyManager()
+                        .demand(new ListVariableStateDemand<>(variableDescriptor));
         return new FlipSublistAction(variableDescriptor,
-                newInverseVariableSupply,
-                combinedList.rebase(variableDescriptor, inverseVariableSupply, destinationScoreDirector),
+                combinedList.rebase(variableDescriptor, newListVariableStateSupply, destinationScoreDirector),
                 fromIndexInclusive,
                 toIndexExclusive);
     }

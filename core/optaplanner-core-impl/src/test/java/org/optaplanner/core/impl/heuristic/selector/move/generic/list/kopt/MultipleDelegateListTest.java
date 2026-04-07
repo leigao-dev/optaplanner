@@ -2,6 +2,8 @@ package org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -15,10 +17,58 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
+import org.optaplanner.core.impl.domain.variable.list.ElementPosition;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 
 public class MultipleDelegateListTest {
+    @SuppressWarnings("unchecked")
+    private ListVariableStateSupply<Object, Object, Object> createMockSupply(
+            ListVariableDescriptor<Object> listVariableDescriptor,
+            List<Object> delegate1, List<Object> delegate2, List<Object> delegate3) {
+        ListVariableStateSupply<Object, Object, Object> supply = mock(ListVariableStateSupply.class);
+
+        when(listVariableDescriptor.getListVariable("e1")).thenReturn((List<Object>) delegate1);
+        when(listVariableDescriptor.getListVariable("e2")).thenReturn((List<Object>) delegate2);
+        when(listVariableDescriptor.getListVariable("e3")).thenReturn((List<Object>) delegate3);
+        when(listVariableDescriptor.getListVariable("e4")).thenReturn(List.of("g"));
+        when(listVariableDescriptor.getListVariable("rebasedE1")).thenReturn(new ArrayList<>(delegate1));
+        when(listVariableDescriptor.getListVariable("rebasedE2")).thenReturn(new ArrayList<>(delegate2));
+        when(listVariableDescriptor.getListVariable("rebasedE3")).thenReturn(new ArrayList<>(delegate3));
+
+        for (Object value : delegate1) {
+            when(supply.getInverseSingleton(value)).thenReturn("e1");
+        }
+        for (Object value : delegate2) {
+            when(supply.getInverseSingleton(value)).thenReturn("e2");
+        }
+        for (Object value : delegate3) {
+            when(supply.getInverseSingleton(value)).thenReturn("e3");
+        }
+        when(supply.getInverseSingleton("g")).thenReturn("e4");
+
+        int idx = 0;
+        for (Object value : delegate1) {
+            when(supply.getIndex(value)).thenReturn(idx);
+            when(supply.getElementPosition(value)).thenReturn(ElementPosition.of("e1", idx));
+            idx++;
+        }
+        idx = 0;
+        for (Object value : delegate2) {
+            when(supply.getIndex(value)).thenReturn(idx);
+            when(supply.getElementPosition(value)).thenReturn(ElementPosition.of("e2", idx));
+            idx++;
+        }
+        idx = 0;
+        for (Object value : delegate3) {
+            when(supply.getIndex(value)).thenReturn(idx);
+            when(supply.getElementPosition(value)).thenReturn(ElementPosition.of("e3", idx));
+            idx++;
+        }
+
+        return supply;
+    }
+
+    @SuppressWarnings("unchecked")
     @Test
     void testGetIndexOfValue() {
         List<Object> delegate1 = new ArrayList<>(List.of("a", "b", "c"));
@@ -26,62 +76,25 @@ public class MultipleDelegateListTest {
         List<Object> delegate3 = new ArrayList<>(List.of("f"));
         MultipleDelegateList<Object> combined = new MultipleDelegateList<>(delegate1, delegate2, delegate3);
 
-        ListVariableDescriptor<?> listVariableDescriptor = Mockito.mock(ListVariableDescriptor.class);
-        Mockito.when(listVariableDescriptor.getListVariable("e1")).thenReturn(delegate1);
-        Mockito.when(listVariableDescriptor.getListVariable("e2")).thenReturn(delegate2);
-        Mockito.when(listVariableDescriptor.getListVariable("e3")).thenReturn(delegate3);
-        Mockito.when(listVariableDescriptor.getListVariable("e4")).thenReturn(List.of("g"));
-
-        SingletonInverseVariableSupply inverseVariableSupply = object -> {
-            String value = (String) object;
-            switch (value) {
-                case "a":
-                case "b":
-                case "c":
-                    return "e1";
-                case "d":
-                case "e":
-                    return "e2";
-                case "f":
-                    return "e3";
-                default:
-                    return "e4";
-            }
-        };
-
-        IndexVariableSupply indexVariableSupply = object -> {
-            String value = (String) object;
-            switch (value) {
-                case "a":
-                case "d":
-                case "f":
-                    return 0;
-                case "b":
-                case "e":
-                    return 1;
-                case "c":
-                    return 2;
-                default:
-                    return null;
-            }
-        };
+        ListVariableDescriptor<Object> listVariableDescriptor = Mockito.mock(ListVariableDescriptor.class);
+        ListVariableStateSupply<Object, Object, Object> listVariableStateSupply =
+                createMockSupply(listVariableDescriptor, delegate1, delegate2, delegate3);
 
         List<String> expectedOrder = List.of("a", "b", "c", "d", "e", "f");
         for (int i = 0; i < expectedOrder.size(); i++) {
             assertThat(combined.getIndexOfValue(listVariableDescriptor,
-                    inverseVariableSupply,
-                    indexVariableSupply,
+                    listVariableStateSupply,
                     expectedOrder.get(i))).isEqualTo(i);
         }
 
         assertThatCode(() -> combined.getIndexOfValue(listVariableDescriptor,
-                inverseVariableSupply,
-                indexVariableSupply,
+                listVariableStateSupply,
                 "g"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Value (g) is not contained in any entity list");
     }
 
+    @SuppressWarnings("unchecked")
     @Test
     void testRebase() {
         List<Object> delegate1 = new ArrayList<>(List.of("a", "b", "c"));
@@ -93,38 +106,32 @@ public class MultipleDelegateListTest {
         List<Object> rebasedDelegate2 = new ArrayList<>(delegate2);
         List<Object> rebasedDelegate3 = new ArrayList<>(delegate3);
 
-        ListVariableDescriptor<?> listVariableDescriptor = Mockito.mock(ListVariableDescriptor.class);
-        Mockito.when(listVariableDescriptor.getListVariable("e1")).thenReturn(delegate1);
-        Mockito.when(listVariableDescriptor.getListVariable("e2")).thenReturn(delegate2);
-        Mockito.when(listVariableDescriptor.getListVariable("e3")).thenReturn(delegate3);
-        Mockito.when(listVariableDescriptor.getListVariable("rebasedE1")).thenReturn(rebasedDelegate1);
-        Mockito.when(listVariableDescriptor.getListVariable("rebasedE2")).thenReturn(rebasedDelegate2);
-        Mockito.when(listVariableDescriptor.getListVariable("rebasedE3")).thenReturn(rebasedDelegate3);
+        ListVariableDescriptor<Object> listVariableDescriptor = Mockito.mock(ListVariableDescriptor.class);
+        when(listVariableDescriptor.getListVariable("e1")).thenReturn((List<Object>) delegate1);
+        when(listVariableDescriptor.getListVariable("e2")).thenReturn((List<Object>) delegate2);
+        when(listVariableDescriptor.getListVariable("e3")).thenReturn((List<Object>) delegate3);
+        when(listVariableDescriptor.getListVariable("rebasedE1")).thenReturn(rebasedDelegate1);
+        when(listVariableDescriptor.getListVariable("rebasedE2")).thenReturn(rebasedDelegate2);
+        when(listVariableDescriptor.getListVariable("rebasedE3")).thenReturn(rebasedDelegate3);
 
-        ScoreDirector<?> destinationScoreDirector = Mockito.mock(ScoreDirector.class);
-        Mockito.when(destinationScoreDirector.lookUpWorkingObject("e1")).thenReturn("rebasedE1");
-        Mockito.when(destinationScoreDirector.lookUpWorkingObject("e2")).thenReturn("rebasedE2");
-        Mockito.when(destinationScoreDirector.lookUpWorkingObject("e3")).thenReturn("rebasedE3");
+        ScoreDirector<Object> destinationScoreDirector = Mockito.mock(ScoreDirector.class);
+        when(destinationScoreDirector.lookUpWorkingObject("e1")).thenReturn("rebasedE1");
+        when(destinationScoreDirector.lookUpWorkingObject("e2")).thenReturn("rebasedE2");
+        when(destinationScoreDirector.lookUpWorkingObject("e3")).thenReturn("rebasedE3");
 
-        SingletonInverseVariableSupply inverseVariableSupply = object -> {
-            String value = (String) object;
-            switch (value) {
-                case "a":
-                case "b":
-                case "c":
-                    return "e1";
-                case "d":
-                case "e":
-                    return "e2";
-                case "f":
-                    return "e3";
-                default:
-                    return null;
-            }
-        };
+        ListVariableStateSupply<Object, Object, Object> listVariableStateSupply = mock(ListVariableStateSupply.class);
+        for (Object value : delegate1) {
+            when(listVariableStateSupply.getInverseSingleton(value)).thenReturn("e1");
+        }
+        for (Object value : delegate2) {
+            when(listVariableStateSupply.getInverseSingleton(value)).thenReturn("e2");
+        }
+        for (Object value : delegate3) {
+            when(listVariableStateSupply.getInverseSingleton(value)).thenReturn("e3");
+        }
 
         MultipleDelegateList<Object> rebasedCombined = combined.rebase(listVariableDescriptor,
-                inverseVariableSupply,
+                listVariableStateSupply,
                 destinationScoreDirector);
 
         assertThat(combined.delegates).containsExactly(delegate1, delegate2, delegate3);

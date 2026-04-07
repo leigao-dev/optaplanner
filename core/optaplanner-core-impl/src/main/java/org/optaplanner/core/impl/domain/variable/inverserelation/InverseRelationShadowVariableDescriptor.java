@@ -19,6 +19,7 @@ import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescr
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ShadowVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.VariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.list.ExternalizedListVariableStateSupply;
 import org.optaplanner.core.impl.domain.variable.listener.VariableListenerWithSources;
 import org.optaplanner.core.impl.domain.variable.supply.Demand;
 import org.optaplanner.core.impl.domain.variable.supply.SupplyManager;
@@ -133,8 +134,20 @@ public class InverseRelationShadowVariableDescriptor<Solution_> extends ShadowVa
         return Collections.singletonList(sourceVariableDescriptor);
     }
 
+    public boolean isSingleton() {
+        return singleton;
+    }
+
+    @Override
+    public boolean isListVariableSource() {
+        return sourceVariableDescriptor instanceof ListVariableDescriptor;
+    }
+
     @Override
     public Collection<Class<? extends AbstractVariableListener>> getVariableListenerClasses() {
+        if (singleton && isListVariableSource()) {
+            return Collections.singleton(ExternalizedListVariableStateSupply.class);
+        }
         if (singleton) {
             if (chained) {
                 return Collections.singleton(SingletonInverseVariableListener.class);
@@ -152,6 +165,9 @@ public class InverseRelationShadowVariableDescriptor<Solution_> extends ShadowVa
 
     @Override
     public Demand<?> getProvidedDemand() {
+        if (singleton && isListVariableSource()) {
+            throw new UnsupportedOperationException("Impossible state: Handled by ListVariableStateSupply.");
+        }
         if (singleton) {
             if (chained) {
                 return new SingletonInverseVariableDemand<>(sourceVariableDescriptor);
@@ -166,6 +182,9 @@ public class InverseRelationShadowVariableDescriptor<Solution_> extends ShadowVa
 
     @Override
     public Iterable<VariableListenerWithSources<Solution_>> buildVariableListeners(SupplyManager supplyManager) {
+        if (singleton && isListVariableSource()) {
+            throw new UnsupportedOperationException("Impossible state: Handled by ListVariableStateSupply.");
+        }
         return new VariableListenerWithSources<>(buildVariableListener(), sourceVariableDescriptor).toCollection();
     }
 

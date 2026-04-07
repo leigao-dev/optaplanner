@@ -1,7 +1,7 @@
 package org.optaplanner.core.impl.heuristic.selector.move.generic.list;
 
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.solvingStarted;
-import static org.optaplanner.core.impl.heuristic.selector.list.ElementRef.elementRef;
+import static org.optaplanner.core.impl.heuristic.selector.list.ElementRef.of;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.getListVariableDescriptor;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockDestinationSelector;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockEntityIndependentValueSelector;
@@ -35,12 +35,12 @@ class ListChangeMoveSelectorTest {
         ListChangeMoveSelector<TestdataListSolution> moveSelector = new ListChangeMoveSelector<>(
                 mockEntityIndependentValueSelector(getListVariableDescriptor(scoreDirector), v3, v1, v2),
                 mockDestinationSelector(
-                        elementRef(a, 0),
-                        elementRef(b, 0),
-                        elementRef(c, 0),
-                        elementRef(c, 1),
-                        elementRef(a, 2),
-                        elementRef(a, 1)),
+                        of(a, 0),
+                        of(b, 0),
+                        of(c, 0),
+                        of(c, 1),
+                        of(a, 2),
+                        of(a, 1)),
                 false);
 
         solvingStarted(moveSelector, scoreDirector);
@@ -91,11 +91,11 @@ class ListChangeMoveSelectorTest {
         ListChangeMoveSelector<TestdataListSolution> moveSelector = new ListChangeMoveSelector<>(
                 mockNeverEndingEntityIndependentValueSelector(getListVariableDescriptor(scoreDirector), v2, v1, v3, v3, v3),
                 mockNeverEndingDestinationSelector(
-                        elementRef(b, 0),
-                        elementRef(a, 2),
-                        elementRef(a, 0),
-                        elementRef(a, 1),
-                        elementRef(a, 2)),
+                        of(b, 0),
+                        of(a, 2),
+                        of(a, 0),
+                        of(a, 1),
+                        of(a, 2)),
                 true);
 
         solvingStarted(moveSelector, scoreDirector);
@@ -133,10 +133,10 @@ class ListChangeMoveSelectorTest {
         ListChangeMoveSelector<TestdataListSolution> moveSelector = new ListChangeMoveSelector<>(
                 mockEntityIndependentValueSelector(getListVariableDescriptor(scoreDirector), v3, v1, v4, v2, v5),
                 mockDestinationSelector(
-                        elementRef(a, 0),
-                        elementRef(b, 0),
-                        elementRef(c, 0),
-                        elementRef(c, 1)),
+                        of(a, 0),
+                        of(b, 0),
+                        of(c, 0),
+                        of(c, 1)),
                 false);
 
         solvingStarted(moveSelector, scoreDirector);

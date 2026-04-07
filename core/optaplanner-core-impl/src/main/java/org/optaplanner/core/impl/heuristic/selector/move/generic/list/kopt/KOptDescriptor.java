@@ -11,8 +11,7 @@ import java.util.stream.IntStream;
 
 import org.optaplanner.core.api.function.TriPredicate;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 
 final class KOptDescriptor<Node_> {
 
@@ -199,16 +198,13 @@ final class KOptDescriptor<Node_> {
      * </ul>
      */
     public <Solution_> KOptListMove<Solution_> getKOptListMove(ListVariableDescriptor<Solution_> listVariableDescriptor,
-            IndexVariableSupply originalIndexVariableSupply,
-            SingletonInverseVariableSupply inverseVariableSupply) {
+            ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply) {
         if (!isFeasible()) {
             // A KOptListMove move with an empty flip move list is not feasible, since if executed, it a no-op
-            return new KOptListMove<>(listVariableDescriptor, inverseVariableSupply, this, List.of(), 0, new int[] {});
+            return new KOptListMove<>(listVariableDescriptor, listVariableStateSupply, this, List.of(), 0, new int[] {});
         }
 
-        MultipleDelegateList<Node_> combinedList = computeCombinedList(listVariableDescriptor, inverseVariableSupply);
-        IndexVariableSupply indexVariableSupply = node -> combinedList.getIndexOfValue(listVariableDescriptor,
-                inverseVariableSupply, originalIndexVariableSupply, node);
+        MultipleDelegateList<Node_> combinedList = computeCombinedList(listVariableDescriptor, listVariableStateSupply);
         int entityListSize = combinedList.size();
         List<FlipSublistAction> out = new ArrayList<>();
         int[] originalToCurrentIndexList = new int[entityListSize];
@@ -254,7 +250,7 @@ final class KOptDescriptor<Node_> {
             }
             if (maximumOrientedPairCountAfterReversal >= 0) {
                 if ((bestOrientedPairFirstEndpoint & 1) == 1) {
-                    out.add(getListReversalMoveForEdgePair(listVariableDescriptor, inverseVariableSupply, indexVariableSupply,
+                    out.add(getListReversalMoveForEdgePair(listVariableDescriptor, listVariableStateSupply,
                             combinedList, originalToCurrentIndexList,
                             removedEdges[currentRemovedEdgeIndexToTourOrder[bestOrientedPairFirstEndpoint + 1]],
                             removedEdges[currentRemovedEdgeIndexToTourOrder[bestOrientedPairFirstEndpoint]],
@@ -265,7 +261,7 @@ final class KOptDescriptor<Node_> {
                             bestOrientedPairFirstEndpoint + 1,
                             bestOrientedPairSecondEndpoint);
                 } else {
-                    out.add(getListReversalMoveForEdgePair(listVariableDescriptor, inverseVariableSupply, indexVariableSupply,
+                    out.add(getListReversalMoveForEdgePair(listVariableDescriptor, listVariableStateSupply,
                             combinedList, originalToCurrentIndexList,
                             removedEdges[currentRemovedEdgeIndexToTourOrder[bestOrientedPairFirstEndpoint - 1]],
                             removedEdges[currentRemovedEdgeIndexToTourOrder[bestOrientedPairFirstEndpoint]],
@@ -286,7 +282,7 @@ final class KOptDescriptor<Node_> {
                 int secondEndpoint = currentInverseRemovedEdgeIndexToTourOrder[nextEndpointTourIndex];
 
                 if (secondEndpoint >= firstEndpoint + 2) {
-                    out.add(getListReversalMoveForEdgePair(listVariableDescriptor, inverseVariableSupply, indexVariableSupply,
+                    out.add(getListReversalMoveForEdgePair(listVariableDescriptor, listVariableStateSupply,
                             combinedList, originalToCurrentIndexList,
                             removedEdges[currentRemovedEdgeIndexToTourOrder[firstEndpoint]],
                             removedEdges[currentRemovedEdgeIndexToTourOrder[firstEndpoint + 1]],
@@ -316,7 +312,7 @@ final class KOptDescriptor<Node_> {
                 .toArray();
 
         newEndIndices[newEndIndices.length - 1] = originalToCurrentIndexList.length - 1;
-        return new KOptListMove<>(listVariableDescriptor, inverseVariableSupply, this, out, startElementShift, newEndIndices);
+        return new KOptListMove<>(listVariableDescriptor, listVariableStateSupply, this, out, startElementShift, newEndIndices);
     }
 
     /**
@@ -420,7 +416,8 @@ final class KOptDescriptor<Node_> {
      * between the start and end of the given edges.
      *
      * @param listVariableDescriptor
-     * @param indexVariableSupply
+     * @param listVariableStateSupply
+     * @param combinedList
      * @param originalToCurrentIndexList
      * @param firstEdgeStart
      * @param firstEdgeEnd
@@ -431,18 +428,23 @@ final class KOptDescriptor<Node_> {
     @SuppressWarnings("unchecked")
     private static <Node_> FlipSublistAction getListReversalMoveForEdgePair(
             ListVariableDescriptor<?> listVariableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply,
-            IndexVariableSupply indexVariableSupply,
+            ListVariableStateSupply<?, Object, Object> listVariableStateSupply,
             MultipleDelegateList<Node_> combinedList,
             int[] originalToCurrentIndexList,
             Node_ firstEdgeStart,
             Node_ firstEdgeEnd,
             Node_ secondEdgeStart,
             Node_ secondEdgeEnd) {
-        int originalFirstEdgeStartIndex = indexOf(originalToCurrentIndexList, indexVariableSupply.getIndex(firstEdgeStart));
-        int originalFirstEdgeEndIndex = indexOf(originalToCurrentIndexList, indexVariableSupply.getIndex(firstEdgeEnd));
-        int originalSecondEdgeStartIndex = indexOf(originalToCurrentIndexList, indexVariableSupply.getIndex(secondEdgeStart));
-        int originalSecondEdgeEndIndex = indexOf(originalToCurrentIndexList, indexVariableSupply.getIndex(secondEdgeEnd));
+        // Use combinedList.getIndexOfValue() to get the index in the combined list,
+        // not listVariableStateSupply.getIndex() which returns the index within entity's list
+        int originalFirstEdgeStartIndex = indexOf(originalToCurrentIndexList,
+                combinedList.getIndexOfValue(listVariableDescriptor, listVariableStateSupply, firstEdgeStart));
+        int originalFirstEdgeEndIndex = indexOf(originalToCurrentIndexList,
+                combinedList.getIndexOfValue(listVariableDescriptor, listVariableStateSupply, firstEdgeEnd));
+        int originalSecondEdgeStartIndex = indexOf(originalToCurrentIndexList,
+                combinedList.getIndexOfValue(listVariableDescriptor, listVariableStateSupply, secondEdgeStart));
+        int originalSecondEdgeEndIndex = indexOf(originalToCurrentIndexList,
+                combinedList.getIndexOfValue(listVariableDescriptor, listVariableStateSupply, secondEdgeEnd));
 
         int firstEndpoint = ((originalFirstEdgeStartIndex + 1) % originalToCurrentIndexList.length) == originalFirstEdgeEndIndex
                 ? originalFirstEdgeEndIndex
@@ -455,16 +457,16 @@ final class KOptDescriptor<Node_> {
 
         KOptUtils.flipSubarray(originalToCurrentIndexList, firstEndpoint, secondEndpoint);
 
-        return new FlipSublistAction(listVariableDescriptor, inverseVariableSupply, (MultipleDelegateList<Object>) combinedList,
+        return new FlipSublistAction(listVariableDescriptor, (MultipleDelegateList<Object>) combinedList,
                 firstEndpoint, secondEndpoint);
     }
 
     @SuppressWarnings("unchecked")
     private MultipleDelegateList<Node_> computeCombinedList(ListVariableDescriptor<?> listVariableDescriptor,
-            SingletonInverseVariableSupply inverseVariableSupply) {
+            ListVariableStateSupply<?, Object, Object> listVariableStateSupply) {
         Map<Object, Integer> entityToEntityIndex = new IdentityHashMap<>();
         for (int i = 1; i < removedEdges.length; i++) {
-            entityToEntityIndex.computeIfAbsent(inverseVariableSupply.getInverseSingleton(removedEdges[i]),
+            entityToEntityIndex.computeIfAbsent(listVariableStateSupply.getInverseSingleton(removedEdges[i]),
                     entity -> entityToEntityIndex.size());
         }
 
