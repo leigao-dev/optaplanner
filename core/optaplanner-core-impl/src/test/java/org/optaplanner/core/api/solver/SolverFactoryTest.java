@@ -19,6 +19,7 @@ import org.optaplanner.core.config.localsearch.LocalSearchPhaseConfig;
 import org.optaplanner.core.config.phase.PhaseConfig;
 import org.optaplanner.core.config.solver.SolverConfig;
 import org.optaplanner.core.config.solver.termination.TerminationConfig;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.score.director.InnerScoreDirectorFactory;
 import org.optaplanner.core.impl.solver.DefaultSolverFactory;
@@ -149,7 +150,7 @@ class SolverFactoryTest {
         try (InnerScoreDirector<TestdataSolution, SimpleScore> scoreDirector =
                 scoreDirectorFactory.buildScoreDirector()) {
             scoreDirector.setWorkingSolution(solution);
-            SimpleScore score = scoreDirector.calculateScore();
+            InnerScore<SimpleScore> score = scoreDirector.calculateScore();
             assertThat(score).isNotNull();
         }
     }

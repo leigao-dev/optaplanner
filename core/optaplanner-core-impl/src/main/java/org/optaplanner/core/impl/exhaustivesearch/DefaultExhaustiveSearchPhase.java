@@ -127,8 +127,9 @@ public class DefaultExhaustiveSearchPhase<Solution_> extends AbstractPhase<Solut
 
         if (decider.isScoreBounderEnabled()) {
             InnerScoreDirector<Solution_, ?> scoreDirector = phaseScope.getScoreDirector();
-            Score score = scoreDirector.calculateScore();
-            startNode.setScore(score);
+            var innerScore = scoreDirector.calculateScore();
+            startNode.setInnerScore(innerScore);
+            Score score = innerScore.raw();
             ScoreBounder scoreBounder = decider.getScoreBounder();
             phaseScope.setBestPessimisticBound(startLayer.isLastLayer() ? score
                     : scoreBounder.calculatePessimisticBound(scoreDirector, score));
@@ -174,14 +175,14 @@ public class DefaultExhaustiveSearchPhase<Solution_> extends AbstractPhase<Solut
         phaseScope.getSolutionDescriptor().setScore(phaseScope.getWorkingSolution(), stepScope.getStartingStepScore());
         if (assertWorkingSolutionScoreFromScratch) {
             // In BRUTE_FORCE the stepScore can be null because it was not calculated
-            if (stepScope.getStartingStepScore() != null) {
-                phaseScope.assertPredictedScoreFromScratch(stepScope.getStartingStepScore(), restoreMoveList);
+            if (stepScope.getStartingStepInnerScore() != null) {
+                phaseScope.assertPredictedScoreFromScratch(stepScope.getStartingStepInnerScore(), restoreMoveList);
             }
         }
         if (assertExpectedWorkingSolutionScore) {
             // In BRUTE_FORCE the stepScore can be null because it was not calculated
-            if (stepScope.getStartingStepScore() != null) {
-                phaseScope.assertExpectedWorkingScore(stepScope.getStartingStepScore(), restoreMoveList);
+            if (stepScope.getStartingStepInnerScore() != null) {
+                phaseScope.assertExpectedWorkingScore(stepScope.getStartingStepInnerScore(), restoreMoveList);
             }
         }
     }

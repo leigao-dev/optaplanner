@@ -16,6 +16,7 @@ import org.optaplanner.core.config.solver.monitoring.SolverMetric;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import org.optaplanner.core.impl.phase.scope.AbstractPhaseScope;
 import org.optaplanner.core.impl.score.definition.ScoreDefinition;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.change.DefaultProblemChangeDirector;
 import org.optaplanner.core.impl.solver.termination.Termination;
@@ -45,7 +46,7 @@ public class SolverScope<Solution_> {
     protected Score startingInitializedScore;
 
     protected volatile Solution_ bestSolution;
-    protected volatile Score bestScore;
+    protected volatile InnerScore<?> bestInnerScore;
     protected Long bestSolutionTimeMillis;
     /**
      * Used for tracking step score
@@ -140,7 +141,7 @@ public class SolverScope<Solution_> {
         return getSolutionDescriptor().getValueCount(getWorkingSolution());
     }
 
-    public Score calculateScore() {
+    public InnerScore<?> calculateScore() {
         return scoreDirector.calculateScore();
     }
 
@@ -178,12 +179,45 @@ public class SolverScope<Solution_> {
         this.bestSolution = bestSolution;
     }
 
+    /**
+     * Returns the raw {@link Score} of the best solution found so far.
+     * This is a backward-compatible bridge method; internally the solver uses {@link InnerScore}.
+     *
+     * @return the best raw score, or null if no best solution has been set yet
+     */
     public Score getBestScore() {
-        return bestScore;
+        return bestInnerScore == null ? null : bestInnerScore.raw();
     }
 
+    /**
+     * Returns the {@link InnerScore} of the best solution found so far.
+     * This provides the full internal truth including initialization state.
+     *
+     * @return the best inner score, or null if no best solution has been set yet
+     */
+    public InnerScore<?> getBestInnerScore() {
+        return bestInnerScore;
+    }
+
+    /**
+     * Sets the best score using the raw {@link Score}.
+     * This is a backward-compatible bridge method that wraps the score in a fully-assigned {@link InnerScore}.
+     * For more precise control, use {@link #setBestInnerScore(InnerScore)}.
+     *
+     * @param bestScore the raw best score
+     */
     public void setBestScore(Score bestScore) {
-        this.bestScore = bestScore;
+        this.bestInnerScore = bestScore == null ? null : InnerScore.fullyAssigned(bestScore);
+    }
+
+    /**
+     * Sets the best {@link InnerScore} directly, providing full control over
+     * both the raw score and initialization state.
+     *
+     * @param bestInnerScore the inner score
+     */
+    public void setBestInnerScore(InnerScore<?> bestInnerScore) {
+        this.bestInnerScore = bestInnerScore;
     }
 
     public Long getBestSolutionTimeMillis() {
@@ -216,7 +250,7 @@ public class SolverScope<Solution_> {
     }
 
     public boolean isBestSolutionInitialized() {
-        return bestScore.isSolutionInitialized();
+        return bestInnerScore != null && bestInnerScore.isFullyAssigned();
     }
 
     public long calculateTimeMillisSpentUpToNow() {
@@ -255,7 +289,7 @@ public class SolverScope<Solution_> {
         childThreadSolverScope.endingSystemTimeMillis = null;
         childThreadSolverScope.startingInitializedScore = null;
         childThreadSolverScope.bestSolution = null;
-        childThreadSolverScope.bestScore = null;
+        childThreadSolverScope.bestInnerScore = null;
         childThreadSolverScope.bestSolutionTimeMillis = null;
         return childThreadSolverScope;
     }

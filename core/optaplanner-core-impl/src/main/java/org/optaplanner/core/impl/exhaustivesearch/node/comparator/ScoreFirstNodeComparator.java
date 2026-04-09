@@ -2,6 +2,7 @@ package org.optaplanner.core.impl.exhaustivesearch.node.comparator;
 
 import java.util.Comparator;
 
+import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.impl.exhaustivesearch.node.ExhaustiveSearchNode;
 
 /**
@@ -16,21 +17,20 @@ public class ScoreFirstNodeComparator implements Comparator<ExhaustiveSearchNode
         }
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     @Override
     public int compare(ExhaustiveSearchNode a, ExhaustiveSearchNode b) {
-        // Investigate better score first (ignore initScore to avoid depth first ordering)
-        int scoreComparison = a.getScore().withInitScore(0).compareTo(b.getScore().withInitScore(0));
-        if (scoreComparison < 0) {
-            return -1;
-        } else if (scoreComparison > 0) {
-            return 1;
+        // Investigate better score first
+        Score aScore = a.getScore();
+        Score bScore = b.getScore();
+        int scoreComparison = aScore.compareTo(bScore);
+        if (scoreComparison != 0) {
+            return scoreComparison;
         }
         // Investigate better optimistic bound first
         int optimisticBoundComparison = a.getOptimisticBound().compareTo(b.getOptimisticBound());
-        if (optimisticBoundComparison < 0) {
-            return -1;
-        } else if (optimisticBoundComparison > 0) {
-            return 1;
+        if (optimisticBoundComparison != 0) {
+            return optimisticBoundComparison;
         }
         // Investigate deeper first
         int aDepth = a.getDepth();

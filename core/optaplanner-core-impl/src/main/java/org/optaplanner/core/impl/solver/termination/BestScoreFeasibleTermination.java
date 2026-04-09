@@ -27,16 +27,20 @@ public class BestScoreFeasibleTermination<Solution_> extends AbstractTermination
 
     @Override
     public boolean isSolverTerminated(SolverScope<Solution_> solverScope) {
-        return isTerminated(solverScope.getBestScore());
+        var bestInnerScore = solverScope.getBestInnerScore();
+        return isTerminated(bestInnerScore);
     }
 
     @Override
     public boolean isPhaseTerminated(AbstractPhaseScope<Solution_> phaseScope) {
-        return isTerminated((Score) phaseScope.getBestScore());
+        var bestInnerScore = phaseScope.getBestInnerScore();
+        return isTerminated(bestInnerScore);
     }
 
-    protected boolean isTerminated(Score bestScore) {
-        return bestScore.isFeasible();
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    protected boolean isTerminated(org.optaplanner.core.impl.score.director.InnerScore bestInnerScore) {
+        return bestInnerScore.isFullyAssigned()
+                && bestInnerScore.raw().isFeasible();
     }
 
     @Override
@@ -50,7 +54,8 @@ public class BestScoreFeasibleTermination<Solution_> extends AbstractTermination
     }
 
     protected <Score_ extends Score<Score_>> double calculateFeasibilityTimeGradient(Score_ startScore, Score_ score) {
-        if (startScore == null || !startScore.isSolutionInitialized()) {
+        // startScore is null when the solution was never initialized (no fully-assigned best solution yet).
+        if (startScore == null) {
             return 0.0;
         }
         Score_ totalDiff = startScore.negate();

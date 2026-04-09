@@ -8,6 +8,7 @@ import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeurist
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicPhaseScope;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicStepScope;
 import org.optaplanner.core.impl.heuristic.move.Move;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
 import org.optaplanner.core.impl.solver.termination.Termination;
@@ -107,19 +108,21 @@ public class ConstructionHeuristicDecider<Solution_> {
             if (logger.isDebugEnabled()) {
                 stepScope.setStepString(step.toString());
             }
-            stepScope.setScore(pickedMoveScope.getScore());
+            stepScope.setInnerScore(pickedMoveScope.getInnerScore());
         }
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     protected <Score_ extends Score<Score_>> void doMove(ConstructionHeuristicMoveScope<Solution_> moveScope) {
         InnerScoreDirector<Solution_, Score_> scoreDirector = moveScope.getScoreDirector();
         scoreDirector.doAndProcessMove(moveScope.getMove(), assertMoveScoreFromScratch, score -> {
-            moveScope.setScore(score);
+            moveScope.setInnerScore(score);
             forager.addMove(moveScope);
         });
         if (assertExpectedUndoMoveScore) {
-            scoreDirector.assertExpectedUndoMoveScore(moveScope.getMove(),
-                    (Score_) moveScope.getStepScope().getPhaseScope().getLastCompletedStepScope().getScore());
+            InnerScore lastCompletedStepScore = moveScope.getStepScope().getPhaseScope()
+                    .getLastCompletedStepScope().getInnerScore();
+            scoreDirector.assertExpectedUndoMoveScore(moveScope.getMove(), lastCompletedStepScore);
         }
         logger.trace("{}        Move index ({}), score ({}), move ({}).",
                 logIndentation,

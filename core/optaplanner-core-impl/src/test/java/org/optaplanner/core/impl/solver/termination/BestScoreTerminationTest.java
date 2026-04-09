@@ -15,6 +15,7 @@ import org.optaplanner.core.api.score.buildin.simplebigdecimal.SimpleBigDecimalS
 import org.optaplanner.core.impl.phase.scope.AbstractPhaseScope;
 import org.optaplanner.core.impl.score.buildin.SimpleScoreDefinition;
 import org.optaplanner.core.impl.score.definition.ScoreDefinition;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
 import org.optaplanner.core.impl.testdata.domain.TestdataSolution;
 
@@ -31,22 +32,28 @@ class BestScoreTerminationTest {
         when(solverScope.isBestSolutionInitialized()).thenReturn(true);
         when(solverScope.getStartingInitializedScore()).thenReturn(SimpleScore.of(-1100));
 
-        when(solverScope.getBestScore()).thenReturn(SimpleScore.of(-1100));
+        doReturn(SimpleScore.of(-1100)).when(solverScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1100))).when(solverScope).getBestInnerScore();
         assertThat(termination.isSolverTerminated(solverScope)).isFalse();
         assertThat(termination.calculateSolverTimeGradient(solverScope)).isEqualTo(0.0, offset(0.0));
-        when(solverScope.getBestScore()).thenReturn(SimpleScore.of(-1100));
+        doReturn(SimpleScore.of(-1100)).when(solverScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1100))).when(solverScope).getBestInnerScore();
         assertThat(termination.isSolverTerminated(solverScope)).isFalse();
         assertThat(termination.calculateSolverTimeGradient(solverScope)).isEqualTo(0.0, offset(0.0));
-        when(solverScope.getBestScore()).thenReturn(SimpleScore.of(-1040));
+        doReturn(SimpleScore.of(-1040)).when(solverScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1040))).when(solverScope).getBestInnerScore();
         assertThat(termination.isSolverTerminated(solverScope)).isFalse();
         assertThat(termination.calculateSolverTimeGradient(solverScope)).isEqualTo(0.6, offset(0.0));
-        when(solverScope.getBestScore()).thenReturn(SimpleScore.of(-1040));
+        doReturn(SimpleScore.of(-1040)).when(solverScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1040))).when(solverScope).getBestInnerScore();
         assertThat(termination.isSolverTerminated(solverScope)).isFalse();
         assertThat(termination.calculateSolverTimeGradient(solverScope)).isEqualTo(0.6, offset(0.0));
-        when(solverScope.getBestScore()).thenReturn(SimpleScore.of(-1000));
+        doReturn(SimpleScore.of(-1000)).when(solverScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1000))).when(solverScope).getBestInnerScore();
         assertThat(termination.isSolverTerminated(solverScope)).isTrue();
         assertThat(termination.calculateSolverTimeGradient(solverScope)).isEqualTo(1.0, offset(0.0));
-        when(solverScope.getBestScore()).thenReturn(SimpleScore.of(-900));
+        doReturn(SimpleScore.of(-900)).when(solverScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-900))).when(solverScope).getBestInnerScore();
         assertThat(termination.isSolverTerminated(solverScope)).isTrue();
         assertThat(termination.calculateSolverTimeGradient(solverScope)).isEqualTo(1.0, offset(0.0));
     }
@@ -61,22 +68,28 @@ class BestScoreTerminationTest {
         when(phaseScope.isBestSolutionInitialized()).thenReturn(true);
         when(phaseScope.getStartingScore()).thenReturn(SimpleScore.of(-1100));
 
-        when(phaseScope.getBestScore()).thenReturn(SimpleScore.of(-1100));
+        doReturn(SimpleScore.of(-1100)).when(phaseScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1100))).when(phaseScope).getBestInnerScore();
         assertThat(termination.isPhaseTerminated(phaseScope)).isFalse();
         assertThat(termination.calculatePhaseTimeGradient(phaseScope)).isEqualTo(0.0, offset(0.0));
-        when(phaseScope.getBestScore()).thenReturn(SimpleScore.of(-1100));
+        doReturn(SimpleScore.of(-1100)).when(phaseScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1100))).when(phaseScope).getBestInnerScore();
         assertThat(termination.isPhaseTerminated(phaseScope)).isFalse();
         assertThat(termination.calculatePhaseTimeGradient(phaseScope)).isEqualTo(0.0, offset(0.0));
-        when(phaseScope.getBestScore()).thenReturn(SimpleScore.of(-1040));
+        doReturn(SimpleScore.of(-1040)).when(phaseScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1040))).when(phaseScope).getBestInnerScore();
         assertThat(termination.isPhaseTerminated(phaseScope)).isFalse();
         assertThat(termination.calculatePhaseTimeGradient(phaseScope)).isEqualTo(0.6, offset(0.0));
-        when(phaseScope.getBestScore()).thenReturn(SimpleScore.of(-1040));
+        doReturn(SimpleScore.of(-1040)).when(phaseScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1040))).when(phaseScope).getBestInnerScore();
         assertThat(termination.isPhaseTerminated(phaseScope)).isFalse();
         assertThat(termination.calculatePhaseTimeGradient(phaseScope)).isEqualTo(0.6, offset(0.0));
-        when(phaseScope.getBestScore()).thenReturn(SimpleScore.of(-1000));
+        doReturn(SimpleScore.of(-1000)).when(phaseScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-1000))).when(phaseScope).getBestInnerScore();
         assertThat(termination.isPhaseTerminated(phaseScope)).isTrue();
         assertThat(termination.calculatePhaseTimeGradient(phaseScope)).isEqualTo(1.0, offset(0.0));
-        when(phaseScope.getBestScore()).thenReturn(SimpleScore.of(-900));
+        doReturn(SimpleScore.of(-900)).when(phaseScope).getBestScore();
+        doReturn(InnerScore.fullyAssigned(SimpleScore.of(-900))).when(phaseScope).getBestInnerScore();
         assertThat(termination.isPhaseTerminated(phaseScope)).isTrue();
         assertThat(termination.calculatePhaseTimeGradient(phaseScope)).isEqualTo(1.0, offset(0.0));
     }

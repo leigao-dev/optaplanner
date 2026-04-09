@@ -3,7 +3,6 @@ package org.optaplanner.core.impl.solver.event;
 import java.util.Iterator;
 
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
-import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.api.solver.Solver;
 import org.optaplanner.core.api.solver.event.BestSolutionChangedEvent;
 import org.optaplanner.core.api.solver.event.SolverEventListener;
@@ -25,10 +24,10 @@ public class SolverEventSupport<Solution_> extends AbstractEventSupport<SolverEv
     public void fireBestSolutionChanged(SolverScope<Solution_> solverScope, Solution_ newBestSolution) {
         final Iterator<SolverEventListener<Solution_>> it = getEventListeners().iterator();
         long timeMillisSpent = solverScope.getBestSolutionTimeMillisSpent();
-        Score bestScore = solverScope.getBestScore();
+        var bestInnerScore = solverScope.getBestInnerScore();
         if (it.hasNext()) {
-            final BestSolutionChangedEvent<Solution_> event = new BestSolutionChangedEvent<>(solver,
-                    timeMillisSpent, newBestSolution, bestScore);
+            final BestSolutionChangedEvent<Solution_> event = new DefaultBestSolutionChangedEvent<>(
+                    solver, timeMillisSpent, newBestSolution, bestInnerScore);
             do {
                 it.next().bestSolutionChanged(event);
             } while (it.hasNext());

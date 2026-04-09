@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.api.score.calculator.EasyScoreCalculator;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.testdata.domain.TestdataSolution;
 
 class EasyScoreDirectorFactoryTest {
@@ -31,7 +32,7 @@ class EasyScoreDirectorFactoryTest {
         solution.setEntityList(Collections.emptyList());
         director.setWorkingSolution(solution);
         assertThat(director.calculateScore())
-                .isEqualTo(SimpleScore.ofUninitialized(0, -10));
+                .isEqualTo(InnerScore.fullyAssigned(SimpleScore.ofUninitialized(0, -10)));
     }
 
 }

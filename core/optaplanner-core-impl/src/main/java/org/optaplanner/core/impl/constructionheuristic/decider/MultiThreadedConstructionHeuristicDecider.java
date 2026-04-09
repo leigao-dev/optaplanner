@@ -198,7 +198,7 @@ public class MultiThreadedConstructionHeuristicDecider<Solution_> extends Constr
         if (!result.isMoveDoable()) {
             throw new IllegalStateException("Impossible situation: Construction Heuristics move is not doable.");
         }
-        moveScope.setScore(result.getScore());
+        moveScope.setInnerScore(result.getScore());
         // Every doable move result represents a single score calculation on a move thread.
         moveScope.getScoreDirector().incrementCalculationCount();
         logger.trace("{}        Move index ({}), score ({}), move ({}).",

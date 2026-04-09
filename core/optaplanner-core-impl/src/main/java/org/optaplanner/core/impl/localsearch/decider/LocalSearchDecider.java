@@ -9,6 +9,7 @@ import org.optaplanner.core.impl.localsearch.decider.forager.LocalSearchForager;
 import org.optaplanner.core.impl.localsearch.scope.LocalSearchMoveScope;
 import org.optaplanner.core.impl.localsearch.scope.LocalSearchPhaseScope;
 import org.optaplanner.core.impl.localsearch.scope.LocalSearchStepScope;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
 import org.optaplanner.core.impl.solver.termination.Termination;
@@ -112,17 +113,19 @@ public class LocalSearchDecider<Solution_> {
         pickMove(stepScope);
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     protected <Score_ extends Score<Score_>> void doMove(LocalSearchMoveScope<Solution_> moveScope) {
         InnerScoreDirector<Solution_, Score_> scoreDirector = moveScope.getScoreDirector();
         scoreDirector.doAndProcessMove(moveScope.getMove(), assertMoveScoreFromScratch, score -> {
-            moveScope.setScore(score);
+            moveScope.setInnerScore(score);
             boolean accepted = acceptor.isAccepted(moveScope);
             moveScope.setAccepted(accepted);
             forager.addMove(moveScope);
         });
         if (assertExpectedUndoMoveScore) {
-            scoreDirector.assertExpectedUndoMoveScore(moveScope.getMove(),
-                    (Score_) moveScope.getStepScope().getPhaseScope().getLastCompletedStepScope().getScore());
+            InnerScore lastCompletedStepScore = moveScope.getStepScope().getPhaseScope()
+                    .getLastCompletedStepScope().getInnerScore();
+            scoreDirector.assertExpectedUndoMoveScore(moveScope.getMove(), lastCompletedStepScore);
         }
         logger.trace("{}        Move index ({}), score ({}), accepted ({}), move ({}).",
                 logIndentation,
@@ -138,7 +141,7 @@ public class LocalSearchDecider<Solution_> {
             if (logger.isDebugEnabled()) {
                 stepScope.setStepString(step.toString());
             }
-            stepScope.setScore(pickedMoveScope.getScore());
+            stepScope.setInnerScore(pickedMoveScope.getInnerScore());
         }
     }
 

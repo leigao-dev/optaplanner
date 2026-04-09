@@ -158,7 +158,7 @@ class DefaultExhaustiveSearchPhaseTest {
         TestdataPinnedEntity solvedE3 = solution.getEntityList().get(2);
         assertCode("e3", solvedE3);
         assertThat(solvedE3.getValue()).isEqualTo(null);
-        assertThat(solution.getScore().initScore()).isEqualTo(-1);
+        assertThat(solution.getScore().initScore()).isEqualTo(0);
     }
 
     @Test

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.config.score.trend.InitializingScoreTrendLevel;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.trend.InitializingScoreTrend;
 import org.optaplanner.core.impl.testdata.domain.TestdataValue;
 import org.optaplanner.core.impl.testdata.domain.shadow.corrupted.TestdataCorruptedShadowedEntity;
@@ -54,7 +55,8 @@ class EasyScoreDirectorTest {
         solution.setEntityList(Arrays.asList(e1, e2));
         scoreDirector.setWorkingSolution(solution);
 
-        scoreDirector.assertShadowVariablesAreNotStale(SimpleScore.ofUninitialized(-2, 0), "NoChange");
+        scoreDirector.assertShadowVariablesAreNotStale(
+                InnerScore.withUnassignedCount(SimpleScore.of(0), 2), "NoChange");
         scoreDirector.beforeVariableChanged(e1, "value");
         e1.setValue(v1);
         scoreDirector.afterVariableChanged(e1, "value");
@@ -63,7 +65,8 @@ class EasyScoreDirectorTest {
         scoreDirector.afterVariableChanged(e2, "value");
         scoreDirector.triggerVariableListeners();
         assertThatThrownBy(
-                () -> scoreDirector.assertShadowVariablesAreNotStale(SimpleScore.ofUninitialized(0, 0), "FirstChange"))
+                () -> scoreDirector.assertShadowVariablesAreNotStale(
+                        InnerScore.fullyAssigned(SimpleScore.of(0)), "FirstChange"))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

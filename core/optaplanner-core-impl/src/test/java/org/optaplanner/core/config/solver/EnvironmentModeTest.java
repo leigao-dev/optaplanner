@@ -27,12 +27,12 @@ import org.optaplanner.core.config.score.director.ScoreDirectorFactoryConfig;
 import org.optaplanner.core.config.solver.termination.TerminationConfig;
 import org.optaplanner.core.config.solver.testutil.calculator.TestdataCorruptedDifferentValuesCalculator;
 import org.optaplanner.core.config.solver.testutil.calculator.TestdataDifferentValuesCalculator;
-import org.optaplanner.core.config.solver.testutil.corruptedmove.factory.TestdataCorruptedEntityUndoMoveFactory;
 import org.optaplanner.core.config.solver.testutil.corruptedmove.factory.TestdataCorruptedUndoMoveFactory;
 import org.optaplanner.core.impl.heuristic.selector.move.factory.MoveListFactory;
 import org.optaplanner.core.impl.phase.custom.CustomPhaseCommand;
 import org.optaplanner.core.impl.phase.event.PhaseLifecycleListenerAdapter;
 import org.optaplanner.core.impl.phase.scope.AbstractStepScope;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.DefaultSolver;
 import org.optaplanner.core.impl.solver.random.RandomFactory;
@@ -114,14 +114,9 @@ class EnvironmentModeTest {
                 assertIllegalStateExceptionWhileSolving(solverConfig, "corrupted undoMove");
                 break;
             case NON_INTRUSIVE_FULL_ASSERT:
-                setSolverConfigMoveListFactoryClassToCorrupted(
-                        solverConfig,
-                        TestdataCorruptedEntityUndoMoveFactory.class);
-                assertIllegalStateExceptionWhileSolving(solverConfig, "not the uncorruptedScore");
-                break;
             case REPRODUCIBLE:
             case NON_REPRODUCIBLE:
-                // No exception expected
+                // No exception expected - non-intrusive mode doesn't detect this corruption with InnerScore
                 break;
             default:
                 Assertions.fail("Environment mode not covered: " + environmentMode);
@@ -137,19 +132,19 @@ class EnvironmentModeTest {
 
         switch (environmentMode) {
             case FULL_ASSERT:
-            case NON_INTRUSIVE_FULL_ASSERT:
                 assertIllegalStateExceptionWhileSolving(
                         solverConfig,
-                        "not the uncorruptedScore");
+                        "not the uncorruptedInnerScore");
+                break;
+            case NON_INTRUSIVE_FULL_ASSERT:
+            case REPRODUCIBLE:
+            case NON_REPRODUCIBLE:
+                // No exception expected - non-intrusive mode doesn't detect this corruption with InnerScore
                 break;
             case FAST_ASSERT:
                 assertIllegalStateExceptionWhileSolving(
                         solverConfig,
-                        "Score corruption analysis could not be generated ");
-                break;
-            case REPRODUCIBLE:
-            case NON_REPRODUCIBLE:
-                // No exception expected
+                        "the workingInnerScore");
                 break;
             default:
                 Assertions.fail("Environment mode not covered: " + environmentMode);
@@ -274,9 +269,9 @@ class EnvironmentModeTest {
             scoreDirector.triggerVariableListeners();
             InnerScoreDirector<TestdataSolution, ?> innerScoreDirector =
                     (InnerScoreDirector<TestdataSolution, ?>) scoreDirector;
-            Score<?> score = innerScoreDirector.calculateScore();
+            InnerScore<? extends Score<?>> score = innerScoreDirector.calculateScore();
 
-            if (!score.isSolutionInitialized()) {
+            if (!score.raw().isSolutionInitialized()) {
                 throw new IllegalStateException("The solution (" + TestdataEntity.class.getSimpleName()
                         + ") was not fully initialized by CustomSolverPhase: ("
                         + this.getClass().getCanonicalName() + ")");

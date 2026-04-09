@@ -28,8 +28,8 @@ public abstract class AbstractScoreDirectorSemanticsTest {
         InnerScoreDirector<TestdataConstraintConfigurationSolution, SimpleScore> scoreDirector1 =
                 scoreDirectorFactory.buildScoreDirector(false, false);
         scoreDirector1.setWorkingSolution(solution1);
-        SimpleScore score1 = scoreDirector1.calculateScore();
-        assertThat(score1).isEqualTo(SimpleScore.of(1));
+        InnerScore<SimpleScore> score1 = scoreDirector1.calculateScore();
+        assertThat(score1).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(1)));
 
         // Create second score director, calculate score.
         TestdataConstraintConfigurationSolution solution2 =
@@ -37,11 +37,11 @@ public abstract class AbstractScoreDirectorSemanticsTest {
         InnerScoreDirector<TestdataConstraintConfigurationSolution, SimpleScore> scoreDirector2 =
                 scoreDirectorFactory.buildScoreDirector(false, false);
         scoreDirector2.setWorkingSolution(solution2);
-        SimpleScore score2 = scoreDirector2.calculateScore();
-        assertThat(score2).isEqualTo(SimpleScore.of(2));
+        InnerScore<SimpleScore> score2 = scoreDirector2.calculateScore();
+        assertThat(score2).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(2)));
 
         // Ensure that the second score director did not influence the first.
-        assertThat(scoreDirector1.calculateScore()).isEqualTo(SimpleScore.of(1));
+        assertThat(scoreDirector1.calculateScore()).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(1)));
 
         // Make a change on the second score director, ensure it did not affect the first.
         TestdataEntity entity = solution2.getEntityList().get(1);
@@ -49,16 +49,16 @@ public abstract class AbstractScoreDirectorSemanticsTest {
         solution2.getEntityList().remove(entity);
         scoreDirector2.afterEntityRemoved(entity);
         scoreDirector2.triggerVariableListeners();
-        assertThat(scoreDirector2.calculateScore()).isEqualTo(SimpleScore.of(1));
-        assertThat(scoreDirector1.calculateScore()).isEqualTo(SimpleScore.of(1));
+        assertThat(scoreDirector2.calculateScore()).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(1)));
+        assertThat(scoreDirector1.calculateScore()).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(1)));
 
         // Add the same entity to the first score director, ensure it did not affect the second.
         scoreDirector1.beforeEntityAdded(entity);
         solution1.getEntityList().add(entity);
         scoreDirector1.afterEntityAdded(entity);
         scoreDirector1.triggerVariableListeners();
-        assertThat(scoreDirector1.calculateScore()).isEqualTo(SimpleScore.of(2));
-        assertThat(scoreDirector2.calculateScore()).isEqualTo(SimpleScore.of(1));
+        assertThat(scoreDirector1.calculateScore()).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(2)));
+        assertThat(scoreDirector2.calculateScore()).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(1)));
     }
 
     @Test
@@ -72,8 +72,8 @@ public abstract class AbstractScoreDirectorSemanticsTest {
         InnerScoreDirector<TestdataConstraintConfigurationSolution, SimpleScore> scoreDirector =
                 scoreDirectorFactory.buildScoreDirector(false, false);
         scoreDirector.setWorkingSolution(solution1);
-        SimpleScore score1 = scoreDirector.calculateScore();
-        assertThat(score1).isEqualTo(SimpleScore.of(1));
+        InnerScore<SimpleScore> score1 = scoreDirector.calculateScore();
+        assertThat(score1).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(1)));
 
         // Set new solution with a different constraint weight, calculate score.
         TestdataConstraintConfigurationSolution solution2 =
@@ -81,14 +81,14 @@ public abstract class AbstractScoreDirectorSemanticsTest {
         TestdataConstraintConfiguration constraintConfiguration = solution2.getConstraintConfiguration();
         constraintConfiguration.setFirstWeight(SimpleScore.of(2));
         scoreDirector.setWorkingSolution(solution2);
-        SimpleScore score2 = scoreDirector.calculateScore();
-        assertThat(score2).isEqualTo(SimpleScore.of(2));
+        InnerScore<SimpleScore> score2 = scoreDirector.calculateScore();
+        assertThat(score2).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(2)));
 
         // Set new solution with a disabled constraint, calculate score.
         constraintConfiguration.setFirstWeight(SimpleScore.ZERO);
         scoreDirector.setWorkingSolution(solution2);
-        SimpleScore score3 = scoreDirector.calculateScore();
-        assertThat(score3).isEqualTo(SimpleScore.ZERO);
+        InnerScore<SimpleScore> score3 = scoreDirector.calculateScore();
+        assertThat(score3).isEqualTo(InnerScore.fullyAssigned(SimpleScore.ZERO));
 
     }
 
@@ -103,16 +103,16 @@ public abstract class AbstractScoreDirectorSemanticsTest {
         InnerScoreDirector<TestdataConstraintConfigurationSolution, SimpleScore> scoreDirector =
                 scoreDirectorFactory.buildScoreDirector(false, false);
         scoreDirector.setWorkingSolution(solution);
-        SimpleScore score1 = scoreDirector.calculateScore();
-        assertThat(score1).isEqualTo(SimpleScore.of(1));
+        InnerScore<SimpleScore> score1 = scoreDirector.calculateScore();
+        assertThat(score1).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(1)));
 
         // Change constraint configuration on the current working solution.
         TestdataConstraintConfiguration constraintConfiguration = solution.getConstraintConfiguration();
         scoreDirector.beforeProblemPropertyChanged(constraintConfiguration);
         constraintConfiguration.setFirstWeight(SimpleScore.of(2));
         scoreDirector.afterProblemPropertyChanged(constraintConfiguration);
-        SimpleScore score2 = scoreDirector.calculateScore();
-        assertThat(score2).isEqualTo(SimpleScore.of(2));
+        InnerScore<SimpleScore> score2 = scoreDirector.calculateScore();
+        assertThat(score2).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(2)));
     }
 
 }

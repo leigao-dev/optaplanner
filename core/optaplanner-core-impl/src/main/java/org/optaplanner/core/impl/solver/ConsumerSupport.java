@@ -58,22 +58,38 @@ final class ConsumerSupport<Solution_, ProblemId_> implements AutoCloseable {
         if (bestSolutionConsumer != null) {
             scheduleIntermediateBestSolutionConsumption();
         }
-        consumerExecutor.submit(() -> {
+        // Submitted to the same single-thread executor; FIFO guarantees this runs after the intermediate above.
+        scheduleFinalBestSolutionConsumption(finalBestSolution)
+                .whenComplete((unused, throwable) -> activeConsumption.release());
+    }
+
+    /**
+     * Schedules the final best solution consumption on the consumer executor.
+     * After the final consumption, remaining problem changes (if any) are completed or cancelled,
+     * and the consumer executor is shut down.
+     */
+    private CompletableFuture<Void> scheduleFinalBestSolutionConsumption(Solution_ finalBestSolution) {
+        return CompletableFuture.runAsync(() -> {
             try {
                 finalBestSolutionConsumer.accept(finalBestSolution);
             } catch (Throwable throwable) {
-                exceptionHandler.accept(problemId, throwable);
-            } finally {
-                // If there is no intermediate best solution consumer, complete the problem changes now.
-                if (bestSolutionConsumer == null) {
-                    bestSolutionHolder.take().completeProblemChanges();
+                if (exceptionHandler != null) {
+                    exceptionHandler.accept(problemId, throwable);
                 }
-                // Cancel problem changes that arrived after the solver terminated.
-                bestSolutionHolder.cancelPendingChanges();
-                activeConsumption.release();
-                disposeConsumerThread();
             }
-        });
+        }, consumerExecutor)
+                .whenComplete((unused, throwable) -> {
+                    // If there is no intermediate best solution consumer, complete the problem changes now.
+                    if (bestSolutionConsumer == null) {
+                        BestSolutionContainingProblemChanges<Solution_> holder = bestSolutionHolder.take();
+                        if (holder != null) {
+                            holder.completeProblemChanges();
+                        }
+                    }
+                    // Cancel problem changes that arrived after the solver terminated.
+                    bestSolutionHolder.cancelPendingChanges();
+                    consumerExecutor.shutdownNow();
+                });
     }
 
     // Called both on the Solver thread and the Consumer thread.
@@ -82,8 +98,11 @@ final class ConsumerSupport<Solution_, ProblemId_> implements AutoCloseable {
             return; // There is no best solution to consume.
         }
         if (activeConsumption.tryAcquire()) {
-            scheduleIntermediateBestSolutionConsumption().thenRunAsync(this::tryConsumeWaitingIntermediateBestSolution,
-                    consumerExecutor);
+            scheduleIntermediateBestSolutionConsumption()
+                    .whenCompleteAsync((unused, throwable) -> {
+                        activeConsumption.release();
+                        tryConsumeWaitingIntermediateBestSolution();
+                    }, consumerExecutor);
         }
     }
 
@@ -93,7 +112,8 @@ final class ConsumerSupport<Solution_, ProblemId_> implements AutoCloseable {
      */
     private CompletableFuture<Void> scheduleIntermediateBestSolutionConsumption() {
         return CompletableFuture.runAsync(() -> {
-            BestSolutionContainingProblemChanges<Solution_> bestSolutionContainingProblemChanges = bestSolutionHolder.take();
+            BestSolutionContainingProblemChanges<Solution_> bestSolutionContainingProblemChanges =
+                    bestSolutionHolder.take();
             if (bestSolutionContainingProblemChanges != null) {
                 try {
                     bestSolutionConsumer.accept(bestSolutionContainingProblemChanges.getBestSolution());
@@ -103,8 +123,6 @@ final class ConsumerSupport<Solution_, ProblemId_> implements AutoCloseable {
                         exceptionHandler.accept(problemId, throwable);
                     }
                     bestSolutionContainingProblemChanges.completeProblemChangesExceptionally(throwable);
-                } finally {
-                    activeConsumption.release();
                 }
             }
         }, consumerExecutor);
@@ -112,7 +130,10 @@ final class ConsumerSupport<Solution_, ProblemId_> implements AutoCloseable {
 
     @Override
     public void close() {
-        disposeConsumerThread();
+        if (consumerExecutor.isShutdown()) {
+            return; // Already closed, do nothing.
+        }
+        consumerExecutor.shutdownNow();
         bestSolutionHolder.cancelPendingChanges();
     }
 

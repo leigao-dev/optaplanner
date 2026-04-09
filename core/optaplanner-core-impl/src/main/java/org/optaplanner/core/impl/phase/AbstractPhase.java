@@ -1,7 +1,6 @@
 package org.optaplanner.core.impl.phase;
 
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
-import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.config.solver.monitoring.SolverMetric;
 import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
@@ -11,6 +10,7 @@ import org.optaplanner.core.impl.phase.event.PhaseLifecycleListener;
 import org.optaplanner.core.impl.phase.event.PhaseLifecycleSupport;
 import org.optaplanner.core.impl.phase.scope.AbstractPhaseScope;
 import org.optaplanner.core.impl.phase.scope.AbstractStepScope;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.AbstractSolver;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
@@ -119,32 +119,34 @@ public abstract class AbstractPhase<Solution_> implements Phase<Solution_> {
         phaseLifecycleSupport.fireStepStarted(stepScope);
     }
 
-    protected <Score_ extends Score<Score_>> void calculateWorkingStepScore(AbstractStepScope<Solution_> stepScope,
+    protected void calculateWorkingStepScore(AbstractStepScope<Solution_> stepScope,
             Object completedAction) {
         AbstractPhaseScope<Solution_> phaseScope = stepScope.getPhaseScope();
-        Score_ score = phaseScope.calculateScore();
-        stepScope.setScore(score);
+        InnerScore<?> innerScore = phaseScope.calculateScore();
+        stepScope.setInnerScore(innerScore);
         if (assertStepScoreFromScratch) {
-            phaseScope.assertWorkingScoreFromScratch((Score_) stepScope.getScore(), completedAction);
+            phaseScope.assertWorkingScoreFromScratch(innerScore, completedAction);
         }
         if (assertShadowVariablesAreNotStaleAfterStep) {
-            phaseScope.assertShadowVariablesAreNotStale((Score_) stepScope.getScore(), completedAction);
+            phaseScope.assertShadowVariablesAreNotStale(innerScore, completedAction);
         }
     }
 
-    protected <Score_ extends Score<Score_>> void predictWorkingStepScore(AbstractStepScope<Solution_> stepScope,
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    protected void predictWorkingStepScore(AbstractStepScope<Solution_> stepScope,
             Object completedAction) {
         AbstractPhaseScope<Solution_> phaseScope = stepScope.getPhaseScope();
+        InnerScore innerScore = stepScope.getInnerScore();
         // There is no need to recalculate the score, but we still need to set it
-        phaseScope.getSolutionDescriptor().setScore(phaseScope.getWorkingSolution(), stepScope.getScore());
+        phaseScope.getSolutionDescriptor().setScore(phaseScope.getWorkingSolution(), innerScore.raw());
         if (assertStepScoreFromScratch) {
-            phaseScope.assertPredictedScoreFromScratch((Score_) stepScope.getScore(), completedAction);
+            phaseScope.assertPredictedScoreFromScratch(innerScore, completedAction);
         }
         if (assertExpectedStepScore) {
-            phaseScope.assertExpectedWorkingScore((Score_) stepScope.getScore(), completedAction);
+            phaseScope.assertExpectedWorkingScore(innerScore, completedAction);
         }
         if (assertShadowVariablesAreNotStaleAfterStep) {
-            phaseScope.assertShadowVariablesAreNotStale((Score_) stepScope.getScore(), completedAction);
+            phaseScope.assertShadowVariablesAreNotStale(innerScore, completedAction);
         }
     }
 
@@ -158,7 +160,7 @@ public abstract class AbstractPhase<Solution_> implements Phase<Solution_> {
 
     private void collectMetrics(AbstractStepScope<Solution_> stepScope) {
         SolverScope<Solution_> solverScope = stepScope.getPhaseScope().getSolverScope();
-        if (solverScope.isMetricEnabled(SolverMetric.STEP_SCORE) && stepScope.getScore().isSolutionInitialized()) {
+        if (solverScope.isMetricEnabled(SolverMetric.STEP_SCORE) && stepScope.getInnerScore().isFullyAssigned()) {
             SolverMetric.registerScoreMetrics(SolverMetric.STEP_SCORE,
                     solverScope.getMonitoringTags(),
                     solverScope.getScoreDefinition(),
@@ -182,7 +184,7 @@ public abstract class AbstractPhase<Solution_> implements Phase<Solution_> {
     // ************************************************************************
 
     protected void assertWorkingSolutionInitialized(AbstractPhaseScope<Solution_> phaseScope) {
-        if (!phaseScope.getStartingScore().isSolutionInitialized()) {
+        if (!phaseScope.getStartingInnerScore().isFullyAssigned()) {
             InnerScoreDirector<Solution_, ?> scoreDirector = phaseScope.getScoreDirector();
             SolutionDescriptor<Solution_> solutionDescriptor = scoreDirector.getSolutionDescriptor();
             Solution_ workingSolution = scoreDirector.getWorkingSolution();

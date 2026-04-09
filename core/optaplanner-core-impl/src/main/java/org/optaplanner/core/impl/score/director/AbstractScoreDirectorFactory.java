@@ -82,7 +82,7 @@ public abstract class AbstractScoreDirectorFactory<Solution_, Score_ extends Sco
         Score_ score = (Score_) getSolutionDescriptor().getScore(solution);
         try (InnerScoreDirector<Solution_, Score_> uncorruptedScoreDirector = buildScoreDirector(false, true)) {
             uncorruptedScoreDirector.setWorkingSolution(solution);
-            Score_ uncorruptedScore = uncorruptedScoreDirector.calculateScore();
+            Score_ uncorruptedScore = uncorruptedScoreDirector.calculateScore().raw();
             if (!score.equals(uncorruptedScore)) {
                 throw new IllegalStateException(
                         "Score corruption (" + score.subtract(uncorruptedScore).toShortString()

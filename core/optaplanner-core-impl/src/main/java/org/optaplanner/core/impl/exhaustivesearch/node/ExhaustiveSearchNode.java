@@ -4,6 +4,7 @@ import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.impl.exhaustivesearch.node.bounder.ScoreBounder;
 import org.optaplanner.core.impl.heuristic.move.Move;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 public class ExhaustiveSearchNode {
 
@@ -14,7 +15,7 @@ public class ExhaustiveSearchNode {
     // The move to get from the parent to this node
     private Move move;
     private Move undoMove;
-    private Score score;
+    private InnerScore<?> innerScore;
     /**
      * Never worse than the best possible score a leaf node below this node might lead to.
      *
@@ -57,12 +58,35 @@ public class ExhaustiveSearchNode {
         this.undoMove = undoMove;
     }
 
+    /**
+     * @return the raw score, or null if not set
+     */
     public Score getScore() {
-        return score;
+        return innerScore == null ? null : innerScore.raw();
     }
 
+    /**
+     * This is a backward-compatible bridge method that wraps the score in a fully-assigned {@link InnerScore}.
+     * For more precise control, use {@link #setInnerScore(InnerScore)}.
+     *
+     * @param score the raw score
+     */
     public void setScore(Score score) {
-        this.score = score;
+        this.innerScore = score == null ? null : InnerScore.fullyAssigned(score);
+    }
+
+    /**
+     * @return the inner score, or null if not set
+     */
+    public InnerScore<?> getInnerScore() {
+        return innerScore;
+    }
+
+    /**
+     * @param innerScore the inner score
+     */
+    public void setInnerScore(InnerScore<?> innerScore) {
+        this.innerScore = innerScore;
     }
 
     public Score getOptimisticBound() {

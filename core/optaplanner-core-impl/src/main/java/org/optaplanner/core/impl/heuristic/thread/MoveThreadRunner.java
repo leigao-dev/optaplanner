@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.impl.heuristic.move.Move;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.thread.ChildThreadType;
 import org.slf4j.Logger;
@@ -57,7 +58,7 @@ public class MoveThreadRunner<Solution_, Score_ extends Score<Score_>> implement
     public void run() {
         try {
             int stepIndex = -1;
-            Score_ lastStepScore = null;
+            InnerScore<Score_> lastStepScore = null;
             while (true) {
                 MoveThreadOperation<Solution_> operation;
                 try {
@@ -100,10 +101,10 @@ public class MoveThreadRunner<Solution_, Score_ extends Score<Score_>> implement
                     }
                     stepIndex = applyStepOperation.getStepIndex();
                     Move<Solution_> step = applyStepOperation.getStep().rebase(scoreDirector);
-                    Score_ score = applyStepOperation.getScore();
                     step.doMoveOnly(scoreDirector);
-                    predictWorkingStepScore(step, score);
-                    lastStepScore = score;
+                    InnerScore<Score_> innerScore = scoreDirector.calculateScore();
+                    predictWorkingStepScore(step, innerScore);
+                    lastStepScore = innerScore;
                     LOGGER.trace("{}            Move thread ({}) step: step index ({}), score ({}).",
                             logIndentation, moveThreadIndex, stepIndex, lastStepScore);
                     try {
@@ -128,7 +129,7 @@ public class MoveThreadRunner<Solution_, Score_ extends Score<Score_>> implement
                                 logIndentation, moveThreadIndex, stepIndex, moveIndex);
                         resultQueue.addUndoableMove(moveThreadIndex, stepIndex, moveIndex, move);
                     } else {
-                        Score<?> score = scoreDirector.doAndProcessMove(move, assertMoveScoreFromScratch);
+                        InnerScore<Score_> score = scoreDirector.doAndProcessMove(move, assertMoveScoreFromScratch);
                         if (assertExpectedUndoMoveScore) {
                             scoreDirector.assertExpectedUndoMoveScore(move, lastStepScore);
                         }
@@ -156,17 +157,17 @@ public class MoveThreadRunner<Solution_, Score_ extends Score<Score_>> implement
         }
     }
 
-    protected void predictWorkingStepScore(Move<Solution_> step, Score_ score) {
+    protected void predictWorkingStepScore(Move<Solution_> step, InnerScore<Score_> innerScore) {
         // There is no need to recalculate the score, but we still need to set it
-        scoreDirector.getSolutionDescriptor().setScore(scoreDirector.getWorkingSolution(), score);
+        scoreDirector.getSolutionDescriptor().setScore(scoreDirector.getWorkingSolution(), innerScore.raw());
         if (assertStepScoreFromScratch) {
-            scoreDirector.assertPredictedScoreFromScratch(score, step);
+            scoreDirector.assertPredictedScoreFromScratch(innerScore, step);
         }
         if (assertExpectedStepScore) {
-            scoreDirector.assertExpectedWorkingScore(score, step);
+            scoreDirector.assertExpectedWorkingScore(innerScore, step);
         }
         if (assertShadowVariablesAreNotStaleAfterStep) {
-            scoreDirector.assertShadowVariablesAreNotStale(score, step);
+            scoreDirector.assertShadowVariablesAreNotStale(innerScore, step);
         }
     }
 

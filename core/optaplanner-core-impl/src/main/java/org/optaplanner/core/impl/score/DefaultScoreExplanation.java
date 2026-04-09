@@ -106,7 +106,7 @@ public final class DefaultScoreExplanation<Solution_, Score_ extends Score<Score
 
     public DefaultScoreExplanation(InnerScoreDirector<Solution_, Score_> scoreDirector) {
         this.solution = scoreDirector.getWorkingSolution();
-        this.score = scoreDirector.calculateScore();
+        this.score = scoreDirector.calculateScore().raw();
         this.constraintMatchTotalMap = scoreDirector.getConstraintMatchTotalMap();
         this.constraintJustificationList = constraintMatchTotalMap.values()
                 .stream()

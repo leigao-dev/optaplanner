@@ -5,6 +5,7 @@ import java.util.Random;
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.impl.heuristic.move.Move;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 
 /**
@@ -15,7 +16,7 @@ public abstract class AbstractMoveScope<Solution_> {
     protected final int moveIndex;
     protected final Move<Solution_> move;
 
-    protected Score<?> score = null;
+    protected InnerScore<?> innerScore = null;
 
     public AbstractMoveScope(int moveIndex, Move<Solution_> move) {
         this.moveIndex = moveIndex;
@@ -32,12 +33,43 @@ public abstract class AbstractMoveScope<Solution_> {
         return move;
     }
 
+    /**
+     * Returns the raw {@link Score} for this move.
+     * This is a backward-compatible bridge method; internally the solver uses {@link InnerScore}.
+     *
+     * @return the raw score, or null if not set
+     */
     public Score getScore() {
-        return score;
+        return innerScore == null ? null : innerScore.raw();
     }
 
+    /**
+     * Sets the raw {@link Score} for this move.
+     * This is a backward-compatible bridge method that wraps the score in a fully-assigned {@link InnerScore}.
+     * For more precise control, use {@link #setInnerScore(InnerScore)}.
+     *
+     * @param score the raw score
+     */
     public void setScore(Score score) {
-        this.score = score;
+        this.innerScore = score == null ? null : InnerScore.fullyAssigned(score);
+    }
+
+    /**
+     * Returns the {@link InnerScore} for this move.
+     *
+     * @return the inner score, or null if not set
+     */
+    public InnerScore<?> getInnerScore() {
+        return innerScore;
+    }
+
+    /**
+     * Sets the {@link InnerScore} for this move.
+     *
+     * @param innerScore the inner score
+     */
+    public void setInnerScore(InnerScore<?> innerScore) {
+        this.innerScore = innerScore;
     }
 
     // ************************************************************************

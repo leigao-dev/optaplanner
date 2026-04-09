@@ -99,15 +99,17 @@ public final class DefaultSolverJob<Solution_, ProblemId_> implements SolverJob<
         try {
             solverStatus = SolverStatus.SOLVING_ACTIVE;
             // Create the consumer thread pool only when this solver job is active.
-            consumerSupport = new ConsumerSupport<>(getProblemId(), bestSolutionConsumer, finalBestSolutionConsumer,
-                    exceptionHandler, bestSolutionHolder);
+            ConsumerSupport<Solution_, ProblemId_> currentConsumerSupport =
+                    new ConsumerSupport<>(getProblemId(), bestSolutionConsumer, finalBestSolutionConsumer,
+                            exceptionHandler, bestSolutionHolder);
+            consumerSupport = currentConsumerSupport;
 
             Solution_ problem = problemFinder.apply(problemId);
             // add a phase lifecycle listener that unlock the solver status lock when solving started
             solver.addPhaseLifecycleListener(new UnlockLockPhaseLifecycleListener());
             solver.addEventListener(this::onBestSolutionChangedEvent);
             final Solution_ finalBestSolution = solver.solve(problem);
-            consumerSupport.consumeFinalBestSolution(finalBestSolution);
+            currentConsumerSupport.consumeFinalBestSolution(finalBestSolution);
             return finalBestSolution;
         } catch (Exception e) {
             exceptionHandler.accept(problemId, e);

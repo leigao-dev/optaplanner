@@ -276,7 +276,7 @@ public class DefaultSolver<Solution_> extends AbstractSolver<Solution_> {
             InnerScoreDirector<Solution_, ?> scoreDirector = solverScope.getScoreDirector();
             scoreDirector.assertNonNullPlanningIds();
             // Everything is fine, proceed.
-            Score<?> score = scoreDirector.calculateScore();
+            Score<?> score = scoreDirector.calculateScore().raw();
             basicPlumbingTermination.endProblemFactChangesProcessing();
             bestSolutionRecaller.updateBestSolutionAndFireIfInitialized(solverScope);
             logger.info("Real-time problem fact changes done: step total ({}), new best score ({}).",

@@ -36,16 +36,20 @@ public class BestScoreTermination<Solution_> extends AbstractTermination<Solutio
 
     @Override
     public boolean isSolverTerminated(SolverScope<Solution_> solverScope) {
-        return isTerminated(solverScope.isBestSolutionInitialized(), solverScope.getBestScore());
+        var bestInnerScore = solverScope.getBestInnerScore();
+        return isTerminated(bestInnerScore);
     }
 
     @Override
     public boolean isPhaseTerminated(AbstractPhaseScope<Solution_> phaseScope) {
-        return isTerminated(phaseScope.isBestSolutionInitialized(), (Score) phaseScope.getBestScore());
+        var bestInnerScore = phaseScope.getBestInnerScore();
+        return isTerminated(bestInnerScore);
     }
 
-    protected boolean isTerminated(boolean bestSolutionInitialized, Score bestScore) {
-        return bestSolutionInitialized && bestScore.compareTo(bestScoreLimit) >= 0;
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    protected boolean isTerminated(org.optaplanner.core.impl.score.director.InnerScore bestInnerScore) {
+        return bestInnerScore.isFullyAssigned()
+                && bestInnerScore.raw().compareTo(bestScoreLimit) >= 0;
     }
 
     // ************************************************************************
@@ -76,33 +80,32 @@ public class BestScoreTermination<Solution_> extends AbstractTermination<Solutio
             throw new IllegalStateException("The startScore (" + startScore + "), endScore (" + endScore
                     + ") and score (" + score + ") don't have the same levelsSize.");
         }
-        return calculateTimeGradient(totalDiffNumbers, scoreDiffNumbers, timeGradientWeightNumbers,
+        return BestScoreTermination.calculateTimeGradient(totalDiffNumbers, scoreDiffNumbers, timeGradientWeightNumbers,
                 levelsSize);
     }
 
     /**
-     *
      * @param totalDiffNumbers never null
      * @param scoreDiffNumbers never null
      * @param timeGradientWeightNumbers never null
-     * @param levelDepth The number of levels of the diffNumbers that are included
+     * @param levelsSize The number of levels of the diffNumbers that are included
      * @return {@code 0.0 <= value <= 1.0}
      */
-    static double calculateTimeGradient(Number[] totalDiffNumbers, Number[] scoreDiffNumbers,
-            double[] timeGradientWeightNumbers, int levelDepth) {
-        double timeGradient = 0.0;
-        double remainingTimeGradient = 1.0;
-        for (int i = 0; i < levelDepth; i++) {
+    protected static double calculateTimeGradient(Number[] totalDiffNumbers, Number[] scoreDiffNumbers,
+            double[] timeGradientWeightNumbers, int levelsSize) {
+        var timeGradient = 0.0;
+        var remainingTimeGradient = 1.0;
+        for (var i = 0; i < levelsSize; i++) {
             double levelTimeGradientWeight;
-            if (i != (levelDepth - 1)) {
+            if (i != (levelsSize - 1)) {
                 levelTimeGradientWeight = remainingTimeGradient * timeGradientWeightNumbers[i];
                 remainingTimeGradient -= levelTimeGradientWeight;
             } else {
                 levelTimeGradientWeight = remainingTimeGradient;
                 remainingTimeGradient = 0.0;
             }
-            double totalDiffLevel = totalDiffNumbers[i].doubleValue();
-            double scoreDiffLevel = scoreDiffNumbers[i].doubleValue();
+            var totalDiffLevel = totalDiffNumbers[i].doubleValue();
+            var scoreDiffLevel = scoreDiffNumbers[i].doubleValue();
             if (scoreDiffLevel == totalDiffLevel) {
                 // Max out this level
                 timeGradient += levelTimeGradientWeight;
@@ -118,10 +121,9 @@ public class BestScoreTermination<Solution_> extends AbstractTermination<Solutio
                 // timeGradient += 0.0
                 break;
             } else {
-                double levelTimeGradient = scoreDiffLevel / totalDiffLevel;
+                var levelTimeGradient = scoreDiffLevel / totalDiffLevel;
                 timeGradient += levelTimeGradient * levelTimeGradientWeight;
             }
-
         }
         if (timeGradient > 1.0) {
             // Rounding error due to calculating with doubles

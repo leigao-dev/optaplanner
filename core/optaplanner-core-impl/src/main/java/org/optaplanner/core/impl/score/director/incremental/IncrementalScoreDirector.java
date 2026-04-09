@@ -19,6 +19,7 @@ import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescript
 import org.optaplanner.core.impl.domain.variable.descriptor.VariableDescriptor;
 import org.optaplanner.core.impl.score.constraint.DefaultIndictment;
 import org.optaplanner.core.impl.score.director.AbstractScoreDirector;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 /**
  * Incremental java implementation of {@link ScoreDirector}, which only recalculates the {@link Score}
@@ -61,7 +62,7 @@ public class IncrementalScoreDirector<Solution_, Score_ extends Score<Score_>>
     }
 
     @Override
-    public Score_ calculateScore() {
+    public InnerScore<Score_> calculateScore() {
         variableListenerSupport.assertNotificationQueuesAreEmpty();
         Score_ score = incrementalScoreCalculator.calculateScore();
         if (score == null) {
@@ -73,11 +74,10 @@ public class IncrementalScoreDirector<Solution_, Score_ extends Score<Score_>>
                     + "Maybe the score calculator (" + incrementalScoreCalculator.getClass() + ") is calculating "
                     + "the initScore too, although it's the score director's responsibility.");
         }
-        if (workingInitScore != 0) {
-            score = score.withInitScore(workingInitScore);
-        }
+        int unassignedCount = workingInitScore <= 0 ? -workingInitScore : 0;
+        InnerScore<Score_> innerScore = new InnerScore<>(score, unassignedCount);
         setCalculatedScore(score);
-        return score;
+        return innerScore;
     }
 
     @Override

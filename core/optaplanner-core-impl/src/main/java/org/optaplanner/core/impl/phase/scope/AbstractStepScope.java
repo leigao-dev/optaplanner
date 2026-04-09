@@ -4,6 +4,7 @@ import java.util.Random;
 
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.score.Score;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 
 /**
@@ -13,7 +14,7 @@ public abstract class AbstractStepScope<Solution_> {
 
     protected final int stepIndex;
 
-    protected Score<?> score = null;
+    protected InnerScore<?> innerScore = null;
     protected boolean bestScoreImproved = false;
     // Stays null if there is no need to clone it
     protected Solution_ clonedSolution = null;
@@ -28,12 +29,44 @@ public abstract class AbstractStepScope<Solution_> {
         return stepIndex;
     }
 
+    /**
+     * Returns the raw {@link Score} for this step.
+     * This is a backward-compatible bridge method; internally the solver uses {@link InnerScore}.
+     *
+     * @return the raw score, or null if not set
+     */
     public Score<?> getScore() {
-        return score;
+        return innerScore == null ? null : innerScore.raw();
     }
 
+    /**
+     * Sets the raw {@link Score} for this step.
+     * This is a backward-compatible bridge method that wraps the score in a fully-assigned {@link InnerScore}.
+     * For more precise control, use {@link #setInnerScore(InnerScore)}.
+     *
+     * @param score the raw score
+     */
+    @SuppressWarnings("unchecked")
     public void setScore(Score<?> score) {
-        this.score = score;
+        this.innerScore = score == null ? null : InnerScore.fullyAssigned((Score) score);
+    }
+
+    /**
+     * Returns the {@link InnerScore} for this step.
+     *
+     * @return the inner score, or null if not set
+     */
+    public InnerScore<?> getInnerScore() {
+        return innerScore;
+    }
+
+    /**
+     * Sets the {@link InnerScore} for this step.
+     *
+     * @param innerScore the inner score
+     */
+    public void setInnerScore(InnerScore<?> innerScore) {
+        this.innerScore = innerScore;
     }
 
     public boolean getBestScoreImproved() {

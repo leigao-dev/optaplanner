@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.impl.heuristic.move.DummyMove;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.testdata.domain.TestdataSolution;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,39 +40,45 @@ class OrderByMoveIndexBlockingQueueTest {
         OrderByMoveIndexBlockingQueue<TestdataSolution> queue = new OrderByMoveIndexBlockingQueue<>(4 + 2);
 
         queue.startNextStep(0);
-        executorService.submit(() -> queue.addMove(0, 0, 0, new DummyMove("a0"), SimpleScore.of(-100)));
-        executorService.submit(() -> queue.addMove(1, 0, 1, new DummyMove("a1"), SimpleScore.of(-1000)));
-        executorService.submit(() -> queue.addMove(0, 0, 2, new DummyMove("a2"), SimpleScore.of(-200)));
-        executorService.submit(() -> queue.addMove(1, 0, 3, new DummyMove("a3"), SimpleScore.of(-30)));
+        executorService
+                .submit(() -> queue.addMove(0, 0, 0, new DummyMove("a0"), InnerScore.fullyAssigned(SimpleScore.of(-100))));
+        executorService
+                .submit(() -> queue.addMove(1, 0, 1, new DummyMove("a1"), InnerScore.fullyAssigned(SimpleScore.of(-1000))));
+        executorService
+                .submit(() -> queue.addMove(0, 0, 2, new DummyMove("a2"), InnerScore.fullyAssigned(SimpleScore.of(-200))));
+        executorService
+                .submit(() -> queue.addMove(1, 0, 3, new DummyMove("a3"), InnerScore.fullyAssigned(SimpleScore.of(-30))));
         assertResult("a0", -100, queue.take());
         assertResult("a1", -1000, queue.take());
         assertResult("a2", -200, queue.take());
-        executorService.submit(() -> queue.addMove(1, 0, 5, new DummyMove("a5"), SimpleScore.of(-5)));
-        executorService.submit(() -> queue.addMove(1, 0, 4, new DummyMove("a4"), SimpleScore.of(-4)));
+        executorService.submit(() -> queue.addMove(1, 0, 5, new DummyMove("a5"), InnerScore.fullyAssigned(SimpleScore.of(-5))));
+        executorService.submit(() -> queue.addMove(1, 0, 4, new DummyMove("a4"), InnerScore.fullyAssigned(SimpleScore.of(-4))));
         assertResult("a3", -30, queue.take());
-        executorService.submit(() -> queue.addMove(1, 0, 9, new DummyMove("a9"), SimpleScore.of(-9)));
+        executorService.submit(() -> queue.addMove(1, 0, 9, new DummyMove("a9"), InnerScore.fullyAssigned(SimpleScore.of(-9))));
         assertResult("a4", -4, queue.take());
         assertResult("a5", -5, queue.take());
-        executorService.submit(() -> queue.addMove(1, 0, 8, new DummyMove("a8"), SimpleScore.of(-8)));
-        executorService.submit(() -> queue.addMove(0, 0, 6, new DummyMove("a6"), SimpleScore.of(-6)));
-        executorService.submit(() -> queue.addMove(1, 0, 7, new DummyMove("a7"), SimpleScore.of(-7)));
+        executorService.submit(() -> queue.addMove(1, 0, 8, new DummyMove("a8"), InnerScore.fullyAssigned(SimpleScore.of(-8))));
+        executorService.submit(() -> queue.addMove(0, 0, 6, new DummyMove("a6"), InnerScore.fullyAssigned(SimpleScore.of(-6))));
+        executorService.submit(() -> queue.addMove(1, 0, 7, new DummyMove("a7"), InnerScore.fullyAssigned(SimpleScore.of(-7))));
         assertResult("a6", -6, queue.take());
-        executorService.submit(() -> queue.addMove(1, 0, 10, new DummyMove("a10"), SimpleScore.of(-10)));
+        executorService
+                .submit(() -> queue.addMove(1, 0, 10, new DummyMove("a10"), InnerScore.fullyAssigned(SimpleScore.of(-10))));
 
         queue.startNextStep(1);
-        executorService.submit(() -> queue.addMove(0, 1, 0, new DummyMove("b0"), SimpleScore.of(0)));
-        executorService.submit(() -> queue.addMove(1, 0, 11, new DummyMove("a11"), SimpleScore.of(-11)));
+        executorService.submit(() -> queue.addMove(0, 1, 0, new DummyMove("b0"), InnerScore.fullyAssigned(SimpleScore.of(0))));
+        executorService
+                .submit(() -> queue.addMove(1, 0, 11, new DummyMove("a11"), InnerScore.fullyAssigned(SimpleScore.of(-11))));
         assertResult("b0", 0, queue.take());
-        executorService.submit(() -> queue.addMove(0, 1, 3, new DummyMove("b3"), SimpleScore.of(-3)));
-        executorService.submit(() -> queue.addMove(0, 1, 1, new DummyMove("b1"), SimpleScore.of(-1)));
-        executorService.submit(() -> queue.addMove(0, 1, 2, new DummyMove("b2"), SimpleScore.of(-2)));
+        executorService.submit(() -> queue.addMove(0, 1, 3, new DummyMove("b3"), InnerScore.fullyAssigned(SimpleScore.of(-3))));
+        executorService.submit(() -> queue.addMove(0, 1, 1, new DummyMove("b1"), InnerScore.fullyAssigned(SimpleScore.of(-1))));
+        executorService.submit(() -> queue.addMove(0, 1, 2, new DummyMove("b2"), InnerScore.fullyAssigned(SimpleScore.of(-2))));
         assertResult("b1", -1, queue.take());
-        executorService.submit(() -> queue.addMove(0, 1, 4, new DummyMove("b4"), SimpleScore.of(-4)));
+        executorService.submit(() -> queue.addMove(0, 1, 4, new DummyMove("b4"), InnerScore.fullyAssigned(SimpleScore.of(-4))));
 
         queue.startNextStep(2);
-        executorService.submit(() -> queue.addMove(1, 2, 2, new DummyMove("c2"), SimpleScore.of(-2)));
-        executorService.submit(() -> queue.addMove(1, 2, 1, new DummyMove("c1"), SimpleScore.of(-1)));
-        executorService.submit(() -> queue.addMove(1, 2, 0, new DummyMove("c0"), SimpleScore.of(0)));
+        executorService.submit(() -> queue.addMove(1, 2, 2, new DummyMove("c2"), InnerScore.fullyAssigned(SimpleScore.of(-2))));
+        executorService.submit(() -> queue.addMove(1, 2, 1, new DummyMove("c1"), InnerScore.fullyAssigned(SimpleScore.of(-1))));
+        executorService.submit(() -> queue.addMove(1, 2, 0, new DummyMove("c0"), InnerScore.fullyAssigned(SimpleScore.of(0))));
         assertResult("c0", 0, queue.take());
         assertResult("c1", -1, queue.take());
         assertResult("c2", -2, queue.take());
@@ -85,14 +92,14 @@ class OrderByMoveIndexBlockingQueueTest {
         queue.startNextStep(0);
         executorService.submit(() -> queue.addUndoableMove(0, 0, 0, new DummyMove("a0")));
         executorService.submit(() -> queue.addUndoableMove(1, 0, 3, new DummyMove("a3")));
-        executorService.submit(() -> queue.addMove(0, 0, 1, new DummyMove("a1"), SimpleScore.of(-1)));
+        executorService.submit(() -> queue.addMove(0, 0, 1, new DummyMove("a1"), InnerScore.fullyAssigned(SimpleScore.of(-1))));
         executorService.submit(() -> queue.addUndoableMove(1, 0, 2, new DummyMove("a2")));
         assertResult("a0", false, queue.take());
         assertResult("a1", -1, queue.take());
         assertResult("a2", false, queue.take());
 
         queue.startNextStep(1);
-        executorService.submit(() -> queue.addMove(0, 1, 1, new DummyMove("b1"), SimpleScore.of(-1)));
+        executorService.submit(() -> queue.addMove(0, 1, 1, new DummyMove("b1"), InnerScore.fullyAssigned(SimpleScore.of(-1))));
         executorService.submit(() -> queue.addUndoableMove(1, 0, 4, new DummyMove("a4")));
         executorService.submit(() -> queue.addUndoableMove(1, 1, 0, new DummyMove("b0")));
         assertResult("b0", false, queue.take());
@@ -105,10 +112,10 @@ class OrderByMoveIndexBlockingQueueTest {
         OrderByMoveIndexBlockingQueue<TestdataSolution> queue = new OrderByMoveIndexBlockingQueue<>(4 + 2);
 
         queue.startNextStep(0);
-        executorService.submit(() -> queue.addMove(0, 0, 1, new DummyMove("a1"), SimpleScore.of(-1)));
-        executorService.submit(() -> queue.addMove(1, 0, 0, new DummyMove("a0"), SimpleScore.of(0)));
-        executorService.submit(() -> queue.addMove(0, 0, 2, new DummyMove("a2"), SimpleScore.of(-2)));
-        executorService.submit(() -> queue.addMove(1, 0, 3, new DummyMove("a3"), SimpleScore.of(-3)));
+        executorService.submit(() -> queue.addMove(0, 0, 1, new DummyMove("a1"), InnerScore.fullyAssigned(SimpleScore.of(-1))));
+        executorService.submit(() -> queue.addMove(1, 0, 0, new DummyMove("a0"), InnerScore.fullyAssigned(SimpleScore.of(0))));
+        executorService.submit(() -> queue.addMove(0, 0, 2, new DummyMove("a2"), InnerScore.fullyAssigned(SimpleScore.of(-2))));
+        executorService.submit(() -> queue.addMove(1, 0, 3, new DummyMove("a3"), InnerScore.fullyAssigned(SimpleScore.of(-3))));
         assertResult("a0", 0, queue.take());
         assertResult("a1", -1, queue.take());
         assertResult("a2", -2, queue.take());
@@ -117,7 +124,7 @@ class OrderByMoveIndexBlockingQueueTest {
 
         CountDownLatch allPrecedingTasksFinished = new CountDownLatch(3);
         executorService.submit(() -> {
-            queue.addMove(0, 1, 1, new DummyMove("b1"), SimpleScore.of(-1));
+            queue.addMove(0, 1, 1, new DummyMove("b1"), InnerScore.fullyAssigned(SimpleScore.of(-1)));
             allPrecedingTasksFinished.countDown();
         });
         executorService.submit(() -> {
@@ -133,7 +140,8 @@ class OrderByMoveIndexBlockingQueueTest {
         IllegalArgumentException exception = new IllegalArgumentException();
         Future<?> exceptionFuture = executorService.submit(() -> queue.addExceptionThrown(1, exception));
         exceptionFuture.get(); // Avoid random failing test when the task hasn't started yet or the next task finishes earlier
-        executorService.submit(() -> queue.addMove(0, 1, 2, new DummyMove("b2"), SimpleScore.of(-2))).get();
+        executorService.submit(() -> queue.addMove(0, 1, 2, new DummyMove("b2"), InnerScore.fullyAssigned(SimpleScore.of(-2))))
+                .get();
         assertResult("b0", false, queue.take());
         assertResult("b1", -1, queue.take());
         assertThatThrownBy(queue::take).hasCause(exception);
@@ -145,10 +153,10 @@ class OrderByMoveIndexBlockingQueueTest {
         OrderByMoveIndexBlockingQueue<TestdataSolution> queue = new OrderByMoveIndexBlockingQueue<>(4 + 2);
 
         queue.startNextStep(0);
-        executorService.submit(() -> queue.addMove(0, 0, 1, new DummyMove("a1"), SimpleScore.of(-1)));
-        executorService.submit(() -> queue.addMove(1, 0, 0, new DummyMove("a0"), SimpleScore.of(0)));
-        executorService.submit(() -> queue.addMove(0, 0, 2, new DummyMove("a2"), SimpleScore.of(-2)));
-        executorService.submit(() -> queue.addMove(1, 0, 3, new DummyMove("a3"), SimpleScore.of(-3)));
+        executorService.submit(() -> queue.addMove(0, 0, 1, new DummyMove("a1"), InnerScore.fullyAssigned(SimpleScore.of(-1))));
+        executorService.submit(() -> queue.addMove(1, 0, 0, new DummyMove("a0"), InnerScore.fullyAssigned(SimpleScore.of(0))));
+        executorService.submit(() -> queue.addMove(0, 0, 2, new DummyMove("a2"), InnerScore.fullyAssigned(SimpleScore.of(-2))));
+        executorService.submit(() -> queue.addMove(1, 0, 3, new DummyMove("a3"), InnerScore.fullyAssigned(SimpleScore.of(-3))));
         IllegalArgumentException exception = new IllegalArgumentException();
         Future<?> exceptionFuture = executorService.submit(() -> queue.addExceptionThrown(1, exception));
         assertThatThrownBy(() -> {
@@ -163,7 +171,7 @@ class OrderByMoveIndexBlockingQueueTest {
 
     private void assertResult(String moveCode, int score, OrderByMoveIndexBlockingQueue.MoveResult<TestdataSolution> result) {
         assertCode(moveCode, result.getMove());
-        assertThat(result.getScore()).isEqualTo(SimpleScore.of(score));
+        assertThat(result.getScore()).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(score)));
     }
 
     private void assertResult(String moveCode, boolean doable,

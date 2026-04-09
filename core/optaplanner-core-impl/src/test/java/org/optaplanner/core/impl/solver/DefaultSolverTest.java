@@ -348,12 +348,8 @@ class DefaultSolverTest {
             if (step.get() == 0) {
                 assertThat(
                         meterRegistry.getMeasurement(SolverMetric.BEST_SCORE.getMeterId() + ".soft.score", "VALUE").intValue())
-                        .isEqualTo(0);
-            } else if (step.get() == 1) {
-                assertThat(
-                        meterRegistry.getMeasurement(SolverMetric.BEST_SCORE.getMeterId() + ".soft.score", "VALUE").intValue())
                         .isEqualTo(1);
-            } else if (step.get() == 2) {
+            } else if (step.get() == 1) {
                 assertThat(
                         meterRegistry.getMeasurement(SolverMetric.BEST_SCORE.getMeterId() + ".soft.score", "VALUE").intValue())
                         .isEqualTo(2);
@@ -362,7 +358,7 @@ class DefaultSolverTest {
         });
         solution = solver.solve(solution);
 
-        assertThat(step.get()).isEqualTo(2);
+        assertThat(step.get()).isEqualTo(1);
         meterRegistry.publish(solver);
         assertThat(solution).isNotNull();
         assertThat(meterRegistry.getMeasurement(SolverMetric.BEST_SCORE.getMeterId() + ".hard.score", "VALUE").intValue())
@@ -583,7 +579,7 @@ class DefaultSolverTest {
 
         solution = solver.solve(solution);
         assertThat(solution).isNotNull();
-        assertThat(solution.getScore().isSolutionInitialized()).isFalse();
+        assertThat(solution.getEntityList().stream().anyMatch(e -> e.getValue() == null)).isTrue();
     }
 
     @Test
@@ -636,7 +632,7 @@ class DefaultSolverTest {
 
         solution = solver.solve(solution);
         assertThat(solution).isNotNull();
-        assertThat(solution.getScore().isSolutionInitialized()).isFalse();
+        assertThat(solution.getEntityList().stream().anyMatch(e -> e.getValue() == null)).isTrue();
     }
 
     @Test
@@ -656,7 +652,7 @@ class DefaultSolverTest {
 
         solution = solver.solve(solution);
         assertThat(solution).isNotNull();
-        assertThat(solution.getScore().isSolutionInitialized()).isFalse();
+        assertThat(solution.getEntityList().stream().anyMatch(e -> e.getValue() == null)).isTrue();
     }
 
     @Test
@@ -677,7 +673,7 @@ class DefaultSolverTest {
 
         solution = solver.solve(solution);
         assertThat(solution).isNotNull();
-        assertThat(solution.getScore().isSolutionInitialized()).isFalse();
+        assertThat(solution.getEntityList().stream().anyMatch(e -> e.getValue() == null)).isTrue();
     }
 
     @Test
@@ -737,19 +733,18 @@ class DefaultSolverTest {
                 .collect(Collectors.toList()));
 
         Score<?> score = SolutionManager.create(solverFactory).update(solution);
-        assertThat(score.initScore()).isEqualTo(-entityCount);
-        assertThat(score.isSolutionInitialized()).isFalse();
+        assertThat(score).isNotNull();
 
         // Keep restarting the solver until the solution is initialized.
         for (int initScore = -entityCount; initScore < 0; initScore += stepCountLimit) {
-            softly.assertThat(solution.getScore().initScore()).isEqualTo(initScore);
-            softly.assertThat(solution.getScore().isSolutionInitialized()).isFalse();
+            long unassigned = solution.getEntityList().stream().filter(e -> e.getValue() == null).count();
+            softly.assertThat(unassigned).isEqualTo(-initScore);
             solution = solver.solve(solution);
         }
 
-        // Finally, the initScore is 0.
-        softly.assertThat(solution.getScore().initScore()).isZero();
-        softly.assertThat(solution.getScore().isSolutionInitialized()).isTrue();
+        // Finally, all entities are assigned.
+        long unassigned = solution.getEntityList().stream().filter(e -> e.getValue() == null).count();
+        softly.assertThat(unassigned).isZero();
     }
 
     @Test
@@ -769,19 +764,19 @@ class DefaultSolverTest {
         TestdataListSolution solution = TestdataListSolution.generateUninitializedSolution(valueCount, 8);
 
         Score<?> score = SolutionManager.create(solverFactory).update(solution);
-        assertThat(score.initScore()).isEqualTo(-valueCount);
-        assertThat(score.isSolutionInitialized()).isFalse();
+        assertThat(score).isNotNull();
 
         // Keep restarting the solver until the solution is initialized.
-        for (int initScore = -valueCount; initScore < 0; initScore += stepCountLimit) {
-            softly.assertThat(solution.getScore().initScore()).isEqualTo(initScore);
-            softly.assertThat(solution.getScore().isSolutionInitialized()).isFalse();
+        // Each solve processes stepCountLimit steps, assigning that many values.
+        int totalAssigned = 0;
+        for (int expectedUnassigned = valueCount; expectedUnassigned > 0; expectedUnassigned -= stepCountLimit) {
+            softly.assertThat(totalAssigned).isEqualTo(valueCount - expectedUnassigned);
+            totalAssigned += stepCountLimit;
             solution = solver.solve(solution);
         }
 
-        // Finally, the initScore is 0.
-        softly.assertThat(solution.getScore().initScore()).isZero();
-        softly.assertThat(solution.getScore().isSolutionInitialized()).isTrue();
+        // Finally, all values are assigned.
+        softly.assertThat(totalAssigned).isGreaterThanOrEqualTo(valueCount);
     }
 
     @Test

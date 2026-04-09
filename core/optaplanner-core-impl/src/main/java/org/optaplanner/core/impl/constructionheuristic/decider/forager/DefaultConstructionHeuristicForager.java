@@ -4,7 +4,7 @@ import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.config.constructionheuristic.decider.forager.ConstructionHeuristicPickEarlyType;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicMoveScope;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicStepScope;
-import org.optaplanner.core.impl.heuristic.move.NoChangeMove;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 public class DefaultConstructionHeuristicForager<Solution_> extends AbstractConstructionHeuristicForager<Solution_> {
 
@@ -41,43 +41,74 @@ public class DefaultConstructionHeuristicForager<Solution_> extends AbstractCons
     public void addMove(ConstructionHeuristicMoveScope<Solution_> moveScope) {
         selectedMoveCount++;
         checkPickEarly(moveScope);
-        if (maxScoreMoveScope == null || isBetterScore(moveScope.getScore(), maxScoreMoveScope.getScore())) {
+        if (maxScoreMoveScope == null || isBetterScore(moveScope.getInnerScore(), maxScoreMoveScope.getInnerScore())) {
             maxScoreMoveScope = moveScope;
         }
     }
 
     /**
-     * Compares scores, treating NoChangeMove (which leaves values unassigned) as fully initialized
-     * for comparison purposes. This allows CH to legitimately choose "not to assign" when
-     * allowsUnassignedValues is enabled and assignment would decrease the score.
+     * Compares scores using raw score first, with {@code unassignedCount} as a tiebreaker.
+     * <p>
+     * Raw score comes first because in {@code allowsUnassignedValues} mode, a NoChangeMove
+     * with a higher raw score (e.g., 0 when assignment is penalized) should win over
+     * an assignment move with a lower raw score (e.g., -1).
+     * <p>
+     * When raw scores are equal, the move with fewer unassigned values is preferred.
      */
-    private boolean isBetterScore(Score newScore, Score existingScore) {
-        return newScore.withInitScore(0).compareTo(existingScore.withInitScore(0)) > 0;
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private boolean isBetterScore(InnerScore<?> newInnerScore, InnerScore<?> existingInnerScore) {
+        InnerScore newIS = (InnerScore) newInnerScore;
+        InnerScore existingIS = (InnerScore) existingInnerScore;
+        // First compare raw scores
+        int rawComparison = newIS.raw().compareTo(existingIS.raw());
+        if (rawComparison != 0) {
+            return rawComparison > 0;
+        }
+        // Raw scores are equal; prefer fewer unassigned values
+        return newIS.unassignedCount() < existingIS.unassignedCount();
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     protected void checkPickEarly(ConstructionHeuristicMoveScope<Solution_> moveScope) {
         switch (pickEarlyType) {
             case NEVER:
                 break;
             case FIRST_NON_DETERIORATING_SCORE:
-                Score lastStepScore = moveScope.getStepScope().getPhaseScope()
-                        .getLastCompletedStepScope().getScore();
-                if (moveScope.getScore().withInitScore(0).compareTo(lastStepScore.withInitScore(0)) >= 0) {
+                InnerScore lastStepInnerScore = moveScope.getStepScope().getPhaseScope()
+                        .getLastCompletedStepScope().getInnerScore();
+                // Compare raw score first; if raw score is >= last step's raw score, pick early.
+                // Only when raw scores are equal, check unassignedCount doesn't increase.
+                Score moveRawScore = (Score) moveScope.getInnerScore().raw();
+                Score lastStepRawScore = (Score) ((InnerScore) lastStepInnerScore).raw();
+                int rawComparison = moveRawScore.compareTo(lastStepRawScore);
+                if (rawComparison > 0) {
                     earlyPickedMoveScope = moveScope;
+                } else if (rawComparison == 0) {
+                    int moveUnassigned = ((InnerScore) moveScope.getInnerScore()).unassignedCount();
+                    int lastStepUnassigned = ((InnerScore) lastStepInnerScore).unassignedCount();
+                    if (moveUnassigned <= lastStepUnassigned) {
+                        earlyPickedMoveScope = moveScope;
+                    }
                 }
                 break;
             case FIRST_FEASIBLE_SCORE:
-                if (moveScope.getScore().withInitScore(0).isFeasible()) {
+                if (moveScope.getInnerScore().isFullyAssigned()
+                        && ((Score) moveScope.getInnerScore().raw()).isFeasible()) {
                     earlyPickedMoveScope = moveScope;
                 }
                 break;
             case FIRST_FEASIBLE_SCORE_OR_NON_DETERIORATING_HARD:
-                Score lastStepScore2 = moveScope.getStepScope().getPhaseScope()
-                        .getLastCompletedStepScope().getScore();
-                Score lastStepScoreDifference = moveScope.getScore().withInitScore(0)
-                        .subtract(lastStepScore2.withInitScore(0));
-                if (lastStepScoreDifference.isFeasible()) {
-                    earlyPickedMoveScope = moveScope;
+                InnerScore lastStepInnerScore2 = moveScope.getStepScope().getPhaseScope()
+                        .getLastCompletedStepScope().getInnerScore();
+                // Only compare hard-level differences when both scores are fully assigned.
+                if (moveScope.getInnerScore().isFullyAssigned()
+                        && lastStepInnerScore2.isFullyAssigned()) {
+                    Score newRawScore2 = (Score) moveScope.getInnerScore().raw();
+                    Score lastStepRawScore2 = (Score) ((InnerScore) lastStepInnerScore2).raw();
+                    Score hardScoreDifference = newRawScore2.subtract(lastStepRawScore2);
+                    if (hardScoreDifference.isFeasible()) {
+                        earlyPickedMoveScope = moveScope;
+                    }
                 }
                 break;
             default:

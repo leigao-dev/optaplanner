@@ -18,6 +18,7 @@ import org.optaplanner.core.api.score.calculator.ConstraintMatchAwareIncremental
 import org.optaplanner.core.api.score.calculator.IncrementalScoreCalculator;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import org.optaplanner.core.impl.score.buildin.SimpleScoreDefinition;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.testdata.domain.chained.shadow.TestdataShadowingChainedAnchor;
 import org.optaplanner.core.impl.testdata.domain.chained.shadow.TestdataShadowingChainedEntity;
 import org.optaplanner.core.impl.testdata.domain.chained.shadow.TestdataShadowingChainedSolution;
@@ -55,8 +56,8 @@ class IncrementalScoreDirectorTest {
                 new IncrementalScoreDirector<TestdataShadowingChainedSolution, SimpleScore>(scoreDirectorFactory, false, false,
                         incrementalScoreCalculator) {
                     @Override
-                    public SimpleScore calculateScore() {
-                        return SimpleScore.of(-100);
+                    public InnerScore<SimpleScore> calculateScore() {
+                        return InnerScore.fullyAssigned(SimpleScore.of(-100));
                     }
                 };
         scoreDirector.setWorkingSolution(solution);

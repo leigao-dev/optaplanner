@@ -22,6 +22,7 @@ public class BreadthFirstNodeComparator implements Comparator<ExhaustiveSearchNo
         this.scoreBounderEnabled = scoreBounderEnabled;
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     @Override
     public int compare(ExhaustiveSearchNode a, ExhaustiveSearchNode b) {
         // Investigate shallower nodes first
@@ -32,20 +33,18 @@ public class BreadthFirstNodeComparator implements Comparator<ExhaustiveSearchNo
         } else if (aDepth > bDepth) {
             return -1;
         }
-        // Investigate better score first (ignore initScore to avoid depth first ordering)
-        int scoreComparison = a.getScore().withInitScore(0).compareTo(b.getScore().withInitScore(0));
-        if (scoreComparison < 0) {
-            return -1;
-        } else if (scoreComparison > 0) {
-            return 1;
+        // Investigate better score first
+        Score aScore = a.getScore();
+        Score bScore = b.getScore();
+        int scoreComparison = aScore.compareTo(bScore);
+        if (scoreComparison != 0) {
+            return scoreComparison;
         }
         if (scoreBounderEnabled) {
             // Investigate better optimistic bound first
             int optimisticBoundComparison = a.getOptimisticBound().compareTo(b.getOptimisticBound());
-            if (optimisticBoundComparison < 0) {
-                return -1;
-            } else if (optimisticBoundComparison > 0) {
-                return 1;
+            if (optimisticBoundComparison != 0) {
+                return optimisticBoundComparison;
             }
         }
         // No point to investigating higher parent breadth index first (no impact on the churn on workingSolution)

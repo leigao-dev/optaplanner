@@ -100,6 +100,6 @@ public final class DefaultProblemChangeDirector<Solution_> implements ProblemCha
     public Score<?> doProblemChange(ProblemChange<Solution_> problemChange) {
         problemChange.doChange(scoreDirector.getWorkingSolution(), this);
         updateShadowVariables();
-        return scoreDirector.calculateScore();
+        return scoreDirector.calculateScore().raw();
     }
 }

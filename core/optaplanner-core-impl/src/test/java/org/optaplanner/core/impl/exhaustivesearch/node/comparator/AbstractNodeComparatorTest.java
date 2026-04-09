@@ -8,13 +8,18 @@ import java.util.Comparator;
 
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.impl.exhaustivesearch.node.ExhaustiveSearchNode;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 public abstract class AbstractNodeComparatorTest {
 
     protected ExhaustiveSearchNode buildNode(int depth, String score, long parentBreadth, long breadth) {
+        SimpleScore parsedScore = SimpleScore.parseScore(score);
+        // Use raw score (initScore=0) as the optimistic bound to match the old behavior
+        // where withInitScore(0) stripped the init prefix during comparison
+        SimpleScore optimisticBound = (SimpleScore) parsedScore.withInitScore(0);
         return buildNode(depth,
-                SimpleScore.parseScore(score),
-                SimpleScore.parseScore(score).withInitScore(0),
+                parsedScore,
+                optimisticBound,
                 parentBreadth, breadth);
     }
 
@@ -26,11 +31,15 @@ public abstract class AbstractNodeComparatorTest {
                 parentBreadth, breadth);
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     protected ExhaustiveSearchNode buildNode(int depth, SimpleScore score, SimpleScore optimisticBound,
             long parentBreadth, long breadth) {
+        // getScore() returns innerScore.raw(), which is the score with initScore=0
+        SimpleScore rawScore = (SimpleScore) score.withInitScore(0);
         ExhaustiveSearchNode node = mock(ExhaustiveSearchNode.class);
         when(node.getDepth()).thenReturn(depth);
-        when(node.getScore()).thenReturn(score);
+        when(node.getScore()).thenReturn(rawScore);
+        when(node.getInnerScore()).thenReturn((InnerScore) InnerScore.fullyAssigned(score));
         when(node.getOptimisticBound()).thenReturn(optimisticBound);
         when(node.getParentBreadth()).thenReturn(parentBreadth);
         when(node.getBreadth()).thenReturn(breadth);

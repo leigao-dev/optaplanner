@@ -11,6 +11,7 @@ import org.optaplanner.core.api.score.constraint.ConstraintMatchTotal;
 import org.optaplanner.core.api.score.constraint.Indictment;
 import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.impl.score.director.AbstractScoreDirector;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 /**
  * Easy java implementation of {@link ScoreDirector}, which recalculates the {@link Score}
@@ -43,7 +44,7 @@ public class EasyScoreDirector<Solution_, Score_ extends Score<Score_>>
     // ************************************************************************
 
     @Override
-    public Score_ calculateScore() {
+    public InnerScore<Score_> calculateScore() {
         variableListenerSupport.assertNotificationQueuesAreEmpty();
         Score_ score = easyScoreCalculator.calculateScore(workingSolution);
         if (score == null) {
@@ -55,11 +56,10 @@ public class EasyScoreDirector<Solution_, Score_ extends Score<Score_>>
                     + "Maybe the score calculator (" + easyScoreCalculator.getClass() + ") is calculating "
                     + "the initScore too, although it's the score director's responsibility.");
         }
-        if (workingInitScore != 0) {
-            score = score.withInitScore(workingInitScore);
-        }
+        int unassignedCount = workingInitScore <= 0 ? -workingInitScore : 0;
+        InnerScore<Score_> innerScore = new InnerScore<>(score, unassignedCount);
         setCalculatedScore(score);
-        return score;
+        return innerScore;
     }
 
     /**

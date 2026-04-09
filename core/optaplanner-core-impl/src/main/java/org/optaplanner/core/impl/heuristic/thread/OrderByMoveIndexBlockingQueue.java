@@ -7,6 +7,7 @@ import java.util.concurrent.BlockingQueue;
 
 import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.impl.heuristic.move.Move;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 public class OrderByMoveIndexBlockingQueue<Solution_> {
 
@@ -77,7 +78,8 @@ public class OrderByMoveIndexBlockingQueue<Solution_> {
      * @param score never null
      * @see BlockingQueue#add(Object)
      */
-    public void addMove(int moveThreadIndex, int stepIndex, int moveIndex, Move<Solution_> move, Score score) {
+    public void addMove(int moveThreadIndex, int stepIndex, int moveIndex, Move<Solution_> move,
+            InnerScore<? extends Score> score) {
         MoveResult<Solution_> result = new MoveResult<>(moveThreadIndex, stepIndex, moveIndex, move, true, score);
         synchronized (this) {
             if (result.getStepIndex() != filterStepIndex) {
@@ -145,11 +147,11 @@ public class OrderByMoveIndexBlockingQueue<Solution_> {
         private final int moveIndex;
         private final Move<Solution_> move;
         private final boolean moveDoable;
-        private final Score score;
+        private final InnerScore<? extends Score> score;
         private final Throwable throwable;
 
         public MoveResult(int moveThreadIndex, int stepIndex, int moveIndex, Move<Solution_> move, boolean moveDoable,
-                Score score) {
+                InnerScore<? extends Score> score) {
             this.moveThreadIndex = moveThreadIndex;
             this.stepIndex = stepIndex;
             this.moveIndex = moveIndex;
@@ -193,7 +195,7 @@ public class OrderByMoveIndexBlockingQueue<Solution_> {
             return moveDoable;
         }
 
-        public Score getScore() {
+        public InnerScore<? extends Score> getScore() {
             return score;
         }
 

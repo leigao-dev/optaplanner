@@ -1639,7 +1639,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(-21));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(-21));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1689,7 +1689,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(-42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(-42));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1708,7 +1708,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleLongScore.of(-42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleLongScore.of(-42));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1728,7 +1728,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(-42)));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(-42)));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1744,7 +1744,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(21));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(21));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1760,7 +1760,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(42));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1779,7 +1779,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleLongScore.of(42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleLongScore.of(42));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1799,7 +1799,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(42)));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(42)));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1815,7 +1815,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(21));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(21));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1831,7 +1831,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(42));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1850,7 +1850,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleLongScore.of(42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleLongScore.of(42));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1870,7 +1870,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(42)));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(42)));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1886,7 +1886,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(-42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(-42));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1905,7 +1905,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleLongScore.of(-42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleLongScore.of(-42));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1925,7 +1925,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(-42)));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(-42)));
         assertDefaultJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1943,7 +1943,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(-21));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(-21));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -1995,7 +1995,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(-42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(-42));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2016,7 +2016,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleLongScore.of(-42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleLongScore.of(-42));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2038,7 +2038,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(-42)));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(-42)));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2056,7 +2056,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(21));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(21));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2074,7 +2074,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(42));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2095,7 +2095,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleLongScore.of(42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleLongScore.of(42));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2117,7 +2117,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(42)));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(42)));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2135,7 +2135,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(21));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(21));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2153,7 +2153,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(42));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2174,7 +2174,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleLongScore.of(42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleLongScore.of(42));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2196,7 +2196,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(42)));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(42)));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2214,7 +2214,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleScore.of(-42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleScore.of(-42));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2235,7 +2235,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleLongScore.of(-42));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleLongScore.of(-42));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 
@@ -2257,7 +2257,7 @@ public abstract class AbstractBiConstraintStreamTest extends AbstractConstraintS
 
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
-        assertThat(scoreDirector.calculateScore()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(-42)));
+        assertThat(scoreDirector.calculateScore().raw()).isEqualTo(SimpleBigDecimalScore.of(BigDecimal.valueOf(-42)));
         assertCustomJustifications(scoreDirector, solution.getEntityList());
     }
 

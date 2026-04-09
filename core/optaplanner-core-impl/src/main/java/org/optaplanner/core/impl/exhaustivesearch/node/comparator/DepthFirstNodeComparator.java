@@ -2,6 +2,7 @@ package org.optaplanner.core.impl.exhaustivesearch.node.comparator;
 
 import java.util.Comparator;
 
+import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.impl.exhaustivesearch.node.ExhaustiveSearchNode;
 
 /**
@@ -15,6 +16,7 @@ public class DepthFirstNodeComparator implements Comparator<ExhaustiveSearchNode
         this.scoreBounderEnabled = scoreBounderEnabled;
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     @Override
     public int compare(ExhaustiveSearchNode a, ExhaustiveSearchNode b) {
         // Investigate deeper first
@@ -25,12 +27,12 @@ public class DepthFirstNodeComparator implements Comparator<ExhaustiveSearchNode
         } else if (aDepth > bDepth) {
             return 1;
         }
-        // Investigate better score first (ignore initScore as that's already done by investigate deeper first)
-        int scoreComparison = a.getScore().withInitScore(0).compareTo(b.getScore().withInitScore(0));
-        if (scoreComparison < 0) {
-            return -1;
-        } else if (scoreComparison > 0) {
-            return 1;
+        // Investigate better score first
+        Score aScore = a.getScore();
+        Score bScore = b.getScore();
+        int scoreComparison = aScore.compareTo(bScore);
+        if (scoreComparison != 0) {
+            return scoreComparison;
         }
         // Pitfall: score is compared before optimisticBound, because of this mixed ONLY_UP and ONLY_DOWN cases:
         // - Node a has score 0hard/20medium/-50soft and optimisticBound 0hard/+(infinity)medium/-50soft
@@ -39,10 +41,8 @@ public class DepthFirstNodeComparator implements Comparator<ExhaustiveSearchNode
         if (scoreBounderEnabled) {
             // Investigate better optimistic bound first
             int optimisticBoundComparison = a.getOptimisticBound().compareTo(b.getOptimisticBound());
-            if (optimisticBoundComparison < 0) {
-                return -1;
-            } else if (optimisticBoundComparison > 0) {
-                return 1;
+            if (optimisticBoundComparison != 0) {
+                return optimisticBoundComparison;
             }
         }
         // Investigate higher parent breadth index first (to reduce on the churn on workingSolution)

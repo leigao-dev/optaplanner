@@ -1,11 +1,8 @@
 package org.optaplanner.core.api.solver.event;
 
-import java.util.EventObject;
-
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.api.solver.Solver;
-import org.optaplanner.core.api.solver.change.ProblemChange;
 
 /**
  * Delivered when the {@link PlanningSolution best solution} changes during solving.
@@ -13,49 +10,26 @@ import org.optaplanner.core.api.solver.change.ProblemChange;
  *
  * @param <Solution_> the solution type, the class with the {@link PlanningSolution} annotation
  */
-public class BestSolutionChangedEvent<Solution_> extends EventObject {
-
-    private final Solver<Solution_> solver;
-    private final long timeMillisSpent;
-    private final Solution_ newBestSolution;
-    private final Score newBestScore;
-
-    /**
-     * @param solver never null
-     * @param timeMillisSpent {@code >= 0L}
-     * @param newBestSolution never null
-     */
-    public BestSolutionChangedEvent(Solver<Solution_> solver, long timeMillisSpent,
-            Solution_ newBestSolution, Score newBestScore) {
-        super(solver);
-        this.solver = solver;
-        this.timeMillisSpent = timeMillisSpent;
-        this.newBestSolution = newBestSolution;
-        this.newBestScore = newBestScore;
-    }
+public interface BestSolutionChangedEvent<Solution_> {
 
     /**
      * @return {@code >= 0}, the amount of millis spent since the {@link Solver} started
      *         until {@link #getNewBestSolution()} was found
      */
-    public long getTimeMillisSpent() {
-        return timeMillisSpent;
-    }
+    long getTimeMillisSpent();
 
     /**
      * Note that:
      * <ul>
-     * <li>In real-time planning, not all {@link ProblemChange}s might be processed:
-     * check {@link #isEveryProblemFactChangeProcessed()}.</li>
-     * <li>this {@link PlanningSolution} might be uninitialized: check {@link Score#isSolutionInitialized()}.</li>
+     * <li>In real-time planning, not all {@link ProblemChanges}s might be processed:
+     * check {@link #isEveryProblemChangeProcessed()}.</li>
+     * <li>this {@link PlanningSolution} might be uninitialized: check {@link #isNewBestSolutionInitialized()}.</li>
      * <li>this {@link PlanningSolution} might be infeasible: check {@link Score#isFeasible()}.</li>
      * </ul>
      *
      * @return never null
      */
-    public Solution_ getNewBestSolution() {
-        return newBestSolution;
-    }
+    Solution_ getNewBestSolution();
 
     /**
      * Returns the {@link Score} of the {@link #getNewBestSolution()}.
@@ -65,28 +39,20 @@ public class BestSolutionChangedEvent<Solution_> extends EventObject {
      *
      * @return never null, because at this point it's always already calculated
      */
-    public Score getNewBestScore() {
-        return newBestScore;
-    }
+    Score<?> getNewBestScore();
 
     /**
-     * This method is deprecated.
+     * Returns whether the {@link #getNewBestSolution()} is fully initialized
+     * (all planning variables have a value assigned).
      *
-     * @deprecated Prefer {@link #isEveryProblemChangeProcessed}.
-     * @return As defined by {@link Solver#isEveryProblemFactChangeProcessed()}
-     * @see Solver#isEveryProblemFactChangeProcessed()
+     * @return true if fully initialized
      */
-    @Deprecated(forRemoval = true)
-    public boolean isEveryProblemFactChangeProcessed() {
-        return solver.isEveryProblemFactChangeProcessed();
-    }
+    boolean isNewBestSolutionInitialized();
 
     /**
      * @return As defined by {@link Solver#isEveryProblemChangeProcessed()}
      * @see Solver#isEveryProblemChangeProcessed()
      */
-    public boolean isEveryProblemChangeProcessed() {
-        return solver.isEveryProblemChangeProcessed();
-    }
+    boolean isEveryProblemChangeProcessed();
 
 }

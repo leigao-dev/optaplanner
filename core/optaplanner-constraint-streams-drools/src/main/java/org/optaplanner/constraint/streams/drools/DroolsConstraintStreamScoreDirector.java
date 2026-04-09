@@ -17,6 +17,7 @@ import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.VariableDescriptor;
 import org.optaplanner.core.impl.score.director.AbstractScoreDirector;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 /**
  * FP streams implementation of {@link ScoreDirector}, which only recalculates the {@link Score}
@@ -65,12 +66,14 @@ public final class DroolsConstraintStreamScoreDirector<Solution_, Score_ extends
     }
 
     @Override
-    public Score_ calculateScore() {
+    public InnerScore<Score_> calculateScore() {
         variableListenerSupport.assertNotificationQueuesAreEmpty();
         session.fireAllRules(agendaFilter);
         Score_ score = scoreInliner.extractScore(workingInitScore);
+        int unassignedCount = workingInitScore == 0 ? 0 : -workingInitScore;
+        InnerScore<Score_> innerScore = new InnerScore<>(score, unassignedCount);
         setCalculatedScore(score);
-        return score;
+        return innerScore;
     }
 
     @Override

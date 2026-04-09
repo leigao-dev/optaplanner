@@ -68,7 +68,7 @@ public abstract class AbstractConstraintStreamTest {
     protected <Solution_> void assertScore(InnerScoreDirector<Solution_, SimpleScore> scoreDirector,
             AssertableMatch... assertableMatches) {
         scoreDirector.triggerVariableListeners();
-        SimpleScore score = scoreDirector.calculateScore();
+        SimpleScore score = scoreDirector.calculateScore().raw();
         int scoreTotal = Arrays.stream(assertableMatches)
                 .mapToInt(assertableMatch -> assertableMatch.score)
                 .sum();

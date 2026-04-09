@@ -4,6 +4,7 @@ import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.impl.exhaustivesearch.node.ExhaustiveSearchNode;
 import org.optaplanner.core.impl.phase.scope.AbstractStepScope;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 /**
  * @param <Solution_> the solution type, the class with the {@link PlanningSolution} annotation
@@ -39,6 +40,10 @@ public class ExhaustiveSearchStepScope<Solution_> extends AbstractStepScope<Solu
 
     public Score getStartingStepScore() {
         return expandingNode.getScore();
+    }
+
+    public InnerScore<?> getStartingStepInnerScore() {
+        return expandingNode.getInnerScore();
     }
 
     public Long getSelectedMoveCount() {

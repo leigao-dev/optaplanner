@@ -5,6 +5,7 @@ import java.util.Random;
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.score.Score;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
 import org.slf4j.Logger;
@@ -21,7 +22,7 @@ public abstract class AbstractPhaseScope<Solution_> {
 
     protected Long startingSystemTimeMillis;
     protected Long startingScoreCalculationCount;
-    protected Score startingScore;
+    protected InnerScore<?> startingInnerScore;
     protected Long endingSystemTimeMillis;
     protected Long endingScoreCalculationCount;
     protected long childThreadsScoreCalculationCount = 0;
@@ -40,8 +41,32 @@ public abstract class AbstractPhaseScope<Solution_> {
         return startingSystemTimeMillis;
     }
 
+    /**
+     * Returns the raw {@link Score} at the start of this phase.
+     * This is a backward-compatible bridge method; internally the solver uses {@link InnerScore}.
+     *
+     * @return the starting raw score
+     */
     public <Score_ extends Score<Score_>> Score_ getStartingScore() {
-        return (Score_) startingScore;
+        return startingInnerScore == null ? null : (Score_) startingInnerScore.raw();
+    }
+
+    /**
+     * Returns the {@link InnerScore} at the start of this phase.
+     *
+     * @return the starting inner score
+     */
+    public InnerScore<?> getStartingInnerScore() {
+        return startingInnerScore;
+    }
+
+    /**
+     * Sets the {@link InnerScore} at the start of this phase.
+     *
+     * @param startingInnerScore the starting inner score
+     */
+    public void setStartingInnerScore(InnerScore<?> startingInnerScore) {
+        this.startingInnerScore = startingInnerScore;
     }
 
     public Long getEndingSystemTimeMillis() {
@@ -64,10 +89,11 @@ public abstract class AbstractPhaseScope<Solution_> {
 
     public void reset() {
         bestSolutionStepIndex = -1;
-        // solverScope.getBestScore() is null with an uninitialized score
-        startingScore = solverScope.getBestScore() == null ? solverScope.calculateScore() : solverScope.getBestScore();
+        // solverScope.getBestInnerScore() is null with an uninitialized score
+        startingInnerScore =
+                solverScope.getBestInnerScore() == null ? solverScope.calculateScore() : solverScope.getBestInnerScore();
         if (getLastCompletedStepScope().getStepIndex() < 0) {
-            getLastCompletedStepScope().setScore(startingScore);
+            getLastCompletedStepScope().setInnerScore(startingInnerScore);
         }
     }
 
@@ -132,32 +158,75 @@ public abstract class AbstractPhaseScope<Solution_> {
         return solverScope.getWorkingValueCount();
     }
 
-    public <Score_ extends Score<Score_>> Score_ calculateScore() {
-        return (Score_) solverScope.calculateScore();
+    /**
+     * Calculates the current {@link InnerScore} of the working solution.
+     *
+     * @return the current inner score
+     */
+    public InnerScore<?> calculateScore() {
+        return solverScope.calculateScore();
+    }
+
+    /**
+     * Calculates the current raw {@link Score} of the working solution.
+     * This is a backward-compatible bridge method.
+     *
+     * @return the current raw score
+     */
+    public <Score_ extends Score<Score_>> Score_ calculateRawScore() {
+        return (Score_) solverScope.calculateScore().raw();
     }
 
     public <Score_ extends Score<Score_>> void assertExpectedWorkingScore(Score_ expectedWorkingScore,
             Object completedAction) {
         InnerScoreDirector<Solution_, Score_> innerScoreDirector = getScoreDirector();
-        innerScoreDirector.assertExpectedWorkingScore(expectedWorkingScore, completedAction);
+        InnerScore<Score_> innerScore = new InnerScore<>(expectedWorkingScore, 0);
+        innerScoreDirector.assertExpectedWorkingScore(innerScore, completedAction);
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public void assertExpectedWorkingScore(InnerScore innerScore, Object completedAction) {
+        var innerScoreDirector = getScoreDirector();
+        innerScoreDirector.assertExpectedWorkingScore(innerScore, completedAction);
     }
 
     public <Score_ extends Score<Score_>> void assertWorkingScoreFromScratch(Score_ workingScore,
             Object completedAction) {
         InnerScoreDirector<Solution_, Score_> innerScoreDirector = getScoreDirector();
-        innerScoreDirector.assertWorkingScoreFromScratch(workingScore, completedAction);
+        InnerScore<Score_> innerScore = new InnerScore<>(workingScore, 0);
+        innerScoreDirector.assertWorkingScoreFromScratch(innerScore, completedAction);
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public void assertWorkingScoreFromScratch(InnerScore innerScore, Object completedAction) {
+        var innerScoreDirector = getScoreDirector();
+        innerScoreDirector.assertWorkingScoreFromScratch(innerScore, completedAction);
     }
 
     public <Score_ extends Score<Score_>> void assertPredictedScoreFromScratch(Score_ workingScore,
             Object completedAction) {
         InnerScoreDirector<Solution_, Score_> innerScoreDirector = getScoreDirector();
-        innerScoreDirector.assertPredictedScoreFromScratch(workingScore, completedAction);
+        InnerScore<Score_> innerScore = new InnerScore<>(workingScore, 0);
+        innerScoreDirector.assertPredictedScoreFromScratch(innerScore, completedAction);
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public void assertPredictedScoreFromScratch(InnerScore innerScore, Object completedAction) {
+        var innerScoreDirector = getScoreDirector();
+        innerScoreDirector.assertPredictedScoreFromScratch(innerScore, completedAction);
     }
 
     public <Score_ extends Score<Score_>> void assertShadowVariablesAreNotStale(Score_ workingScore,
             Object completedAction) {
         InnerScoreDirector<Solution_, Score_> innerScoreDirector = getScoreDirector();
-        innerScoreDirector.assertShadowVariablesAreNotStale(workingScore, completedAction);
+        InnerScore<Score_> innerScore = new InnerScore<>(workingScore, 0);
+        innerScoreDirector.assertShadowVariablesAreNotStale(innerScore, completedAction);
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public void assertShadowVariablesAreNotStale(InnerScore innerScore, Object completedAction) {
+        var innerScoreDirector = getScoreDirector();
+        innerScoreDirector.assertShadowVariablesAreNotStale(innerScore, completedAction);
     }
 
     public Random getWorkingRandom() {
@@ -168,8 +237,25 @@ public abstract class AbstractPhaseScope<Solution_> {
         return solverScope.isBestSolutionInitialized();
     }
 
+    /**
+     * Returns the raw {@link Score} of the best solution found so far.
+     * This is a backward-compatible bridge method.
+     *
+     * @return the best raw score, or null if not set
+     */
+    @SuppressWarnings("unchecked")
+    /**
+     * Returns the {@link InnerScore} of the best solution found so far.
+     *
+     * @return the best inner score, or null if not set
+     */
+    public InnerScore<?> getBestInnerScore() {
+        return solverScope.getBestInnerScore();
+    }
+
     public <Score_ extends Score<Score_>> Score_ getBestScore() {
-        return (Score_) solverScope.getBestScore();
+        InnerScore<?> bestInnerScore = solverScope.getBestInnerScore();
+        return bestInnerScore == null ? null : (Score_) bestInnerScore.raw();
     }
 
     public long getPhaseBestSolutionTimeMillis() {

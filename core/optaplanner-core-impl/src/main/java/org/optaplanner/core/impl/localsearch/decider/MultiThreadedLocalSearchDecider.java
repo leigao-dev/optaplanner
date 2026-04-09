@@ -199,7 +199,7 @@ public class MultiThreadedLocalSearchDecider<Solution_> extends LocalSearchDecid
             logger.trace("{}        Move index ({}) not doable, ignoring move ({}).",
                     logIndentation, foragingMoveIndex, foragingMove);
         } else {
-            moveScope.setScore(result.getScore());
+            moveScope.setInnerScore(result.getScore());
             // Every doable move result represents a single score calculation on a move thread.
             moveScope.getScoreDirector().incrementCalculationCount();
             boolean accepted = acceptor.isAccepted(moveScope);

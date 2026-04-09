@@ -60,22 +60,28 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
     }
 
     /**
-     * Calculates the {@link Score} and updates the {@link PlanningSolution working solution} accordingly.
+     * Calculates the {@link InnerScore} (combining raw {@link Score} and initialization state)
+     * and updates the {@link PlanningSolution working solution} accordingly.
      *
-     * @return never null, the {@link Score} of the {@link PlanningSolution working solution}
+     * @return never null, the {@link InnerScore} of the {@link PlanningSolution working solution}
      */
-    Score_ calculateScore();
+    InnerScore<Score_> calculateScore();
+
+    /**
+     * @return the initialization score of the working solution (0 if fully initialized, negative otherwise)
+     */
+    int getWorkingInitScore();
 
     default ScoreAnalysis<Score_> buildScoreAnalysis(ScoreAnalysisFetchPolicy scoreAnalysisFetchPolicy) {
         java.util.Objects.requireNonNull(scoreAnalysisFetchPolicy);
-        Score_ score = calculateScore();
+        InnerScore<Score_> innerScore = calculateScore();
         Map<ConstraintRef, ConstraintAnalysis<Score_>> constraintAnalysisMap = new java.util.TreeMap<>();
         for (ConstraintMatchTotal<Score_> constraintMatchTotal : getConstraintMatchTotalMap().values()) {
             ConstraintRef constraintRef = ConstraintRef.of(constraintMatchTotal.getConstraintPackage(),
                     constraintMatchTotal.getConstraintName());
             constraintAnalysisMap.put(constraintRef, getConstraintAnalysis(constraintMatchTotal, scoreAnalysisFetchPolicy));
         }
-        return new ScoreAnalysis<Score_>(score, constraintAnalysisMap, score.initScore() == 0);
+        return new ScoreAnalysis<Score_>(innerScore.raw(), constraintAnalysisMap, innerScore.isFullyAssigned());
     }
 
     static <Score_ extends Score<Score_>> ConstraintAnalysis<Score_> getConstraintAnalysis(
@@ -184,14 +190,15 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
      * @param assertMoveScoreFromScratch true will hurt performance
      * @return never null
      */
-    Score_ doAndProcessMove(Move<Solution_> move, boolean assertMoveScoreFromScratch);
+    InnerScore<Score_> doAndProcessMove(Move<Solution_> move, boolean assertMoveScoreFromScratch);
 
     /**
      * @param move never null
      * @param assertMoveScoreFromScratch true will hurt performance
      * @param moveProcessor never null, use this to store the score as well as call the acceptor and forager
      */
-    void doAndProcessMove(Move<Solution_> move, boolean assertMoveScoreFromScratch, Consumer<Score_> moveProcessor);
+    void doAndProcessMove(Move<Solution_> move, boolean assertMoveScoreFromScratch,
+            Consumer<InnerScore<Score_>> moveProcessor);
 
     /**
      * @param expectedWorkingEntityListRevision an
@@ -275,60 +282,60 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
     void setAllChangesWillBeUndoneBeforeStepEnds(boolean allChangesWillBeUndoneBeforeStepEnds);
 
     /**
-     * Asserts that if the {@link Score} is calculated for the current {@link PlanningSolution working solution}
+     * Asserts that if the {@link InnerScore} is calculated for the current {@link PlanningSolution working solution}
      * in the current {@link ScoreDirector} (with possibly incremental calculation residue),
-     * it is equal to the parameter {@link Score expectedWorkingScore}.
+     * it is equal to the parameter {@link InnerScore expectedWorkingInnerScore}.
      * <p>
      * Used to assert that skipping {@link #calculateScore()} (when the score is otherwise determined) is correct.
      *
-     * @param expectedWorkingScore never null
+     * @param expectedWorkingInnerScore never null
      * @param completedAction sometimes null, when assertion fails then the completedAction's {@link Object#toString()}
      *        is included in the exception message
      */
-    void assertExpectedWorkingScore(Score_ expectedWorkingScore, Object completedAction);
+    void assertExpectedWorkingScore(InnerScore<Score_> expectedWorkingInnerScore, Object completedAction);
 
     /**
      * Asserts that if all {@link VariableListener}s are forcibly triggered,
      * and therefore all shadow variables are updated if needed,
      * that none of the shadow variables of the {@link PlanningSolution working solution} change,
-     * Then also asserts that the {@link Score} calculated for the {@link PlanningSolution working solution} afterwards
-     * is equal to the parameter {@link Score expectedWorkingScore}.
+     * Then also asserts that the {@link InnerScore} calculated for the {@link PlanningSolution working solution} afterwards
+     * is equal to the parameter {@link InnerScore expectedWorkingInnerScore}.
      * <p>
      * Used to assert that the shadow variables' state is consistent with the genuine variables' state.
      *
-     * @param expectedWorkingScore never null
+     * @param expectedWorkingInnerScore never null
      * @param completedAction sometimes null, when assertion fails then the completedAction's {@link Object#toString()}
      *        is included in the exception message
      */
-    void assertShadowVariablesAreNotStale(Score_ expectedWorkingScore, Object completedAction);
+    void assertShadowVariablesAreNotStale(InnerScore<Score_> expectedWorkingInnerScore, Object completedAction);
 
     /**
-     * Asserts that if the {@link Score} is calculated for the current {@link PlanningSolution working solution}
+     * Asserts that if the {@link InnerScore} is calculated for the current {@link PlanningSolution working solution}
      * in a fresh {@link ScoreDirector} (with no incremental calculation residue),
-     * it is equal to the parameter {@link Score workingScore}.
+     * it is equal to the parameter {@link InnerScore workingInnerScore}.
      * <p>
      * Furthermore, if the assert fails, a score corruption analysis might be included in the exception message.
      *
-     * @param workingScore never null
+     * @param workingInnerScore never null
      * @param completedAction sometimes null, when assertion fails then the completedAction's {@link Object#toString()}
      *        is included in the exception message
      * @see InnerScoreDirectorFactory#assertScoreFromScratch
      */
-    void assertWorkingScoreFromScratch(Score_ workingScore, Object completedAction);
+    void assertWorkingScoreFromScratch(InnerScore<Score_> workingInnerScore, Object completedAction);
 
     /**
-     * Asserts that if the {@link Score} is calculated for the current {@link PlanningSolution working solution}
+     * Asserts that if the {@link InnerScore} is calculated for the current {@link PlanningSolution working solution}
      * in a fresh {@link ScoreDirector} (with no incremental calculation residue),
-     * it is equal to the parameter {@link Score predictedScore}.
+     * it is equal to the parameter {@link InnerScore predictedInnerScore}.
      * <p>
      * Furthermore, if the assert fails, a score corruption analysis might be included in the exception message.
      *
-     * @param predictedScore never null
+     * @param predictedInnerScore never null
      * @param completedAction sometimes null, when assertion fails then the completedAction's {@link Object#toString()}
      *        is included in the exception message
      * @see InnerScoreDirectorFactory#assertScoreFromScratch
      */
-    void assertPredictedScoreFromScratch(Score_ predictedScore, Object completedAction);
+    void assertPredictedScoreFromScratch(InnerScore<Score_> predictedInnerScore, Object completedAction);
 
     /**
      * Asserts that if the {@link Score} is calculated for the current {@link PlanningSolution working solution}
@@ -338,9 +345,9 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
      * Furthermore, if the assert fails, a score corruption analysis might be included in the exception message.
      *
      * @param move never null
-     * @param beforeMoveScore never null
+     * @param beforeMoveInnerScore never null
      */
-    void assertExpectedUndoMoveScore(Move<Solution_> move, Score_ beforeMoveScore);
+    void assertExpectedUndoMoveScore(Move<Solution_> move, InnerScore<Score_> beforeMoveInnerScore);
 
     /**
      * Asserts that none of the planning facts from {@link #getWorkingSolution()}

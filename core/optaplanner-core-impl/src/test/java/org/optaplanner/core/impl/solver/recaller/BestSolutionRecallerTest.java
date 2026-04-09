@@ -1,6 +1,7 @@
 package org.optaplanner.core.impl.solver.recaller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -10,6 +11,7 @@ import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicPhaseScope;
 import org.optaplanner.core.impl.constructionheuristic.scope.ConstructionHeuristicStepScope;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.event.SolverEventSupport;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
@@ -82,6 +84,7 @@ class BestSolutionRecallerTest {
         TestdataSolution stepSolution = mock(TestdataSolution.class);
         when(solverScope.getScoreDirector().getSolutionDescriptor().getScore(stepSolution)).thenReturn(stepScore);
         when(stepScope.getScore()).thenReturn(stepScore);
+        doReturn(InnerScore.fullyAssigned(stepScore)).when(stepScope).getInnerScore();
         when(stepScope.createOrGetClonedSolution()).thenReturn(stepSolution);
 
         BestSolutionRecaller<TestdataSolution> recaller = createBestSolutionRecaller();
@@ -140,7 +143,7 @@ class BestSolutionRecallerTest {
         when(solverScope.getScoreDirector().cloneWorkingSolution()).thenReturn(moveSolution);
 
         BestSolutionRecaller<TestdataSolution> recaller = createBestSolutionRecaller();
-        recaller.processWorkingSolutionDuringMove(moveScore, stepScope);
+        recaller.processWorkingSolutionDuringMove(InnerScore.fullyAssigned(moveScore), stepScope);
         if (moveImprovesBestSolution) {
             assertThat(solverScope.getBestSolution()).isEqualTo(moveSolution);
             assertThat(solverScope.getBestScore()).isEqualTo(moveScore);

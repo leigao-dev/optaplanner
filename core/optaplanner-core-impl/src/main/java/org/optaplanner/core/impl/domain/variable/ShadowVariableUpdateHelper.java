@@ -14,6 +14,7 @@ import org.optaplanner.core.api.score.constraint.Indictment;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import org.optaplanner.core.impl.score.director.AbstractScoreDirector;
 import org.optaplanner.core.impl.score.director.AbstractScoreDirectorFactory;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 
 /**
@@ -206,7 +207,7 @@ public final class ShadowVariableUpdateHelper<Solution_> {
         }
 
         @Override
-        public Score_ calculateScore() {
+        public InnerScore<Score_> calculateScore() {
             throw new UnsupportedOperationException(
                     "InternalScoreDirector is only used for shadow variable updates, not score calculation.");
         }
@@ -232,14 +233,14 @@ public final class ShadowVariableUpdateHelper<Solution_> {
         }
 
         @Override
-        public Score_ doAndProcessMove(org.optaplanner.core.impl.heuristic.move.Move<Solution_> move,
+        public InnerScore<Score_> doAndProcessMove(org.optaplanner.core.impl.heuristic.move.Move<Solution_> move,
                 boolean assertMoveScoreFromScratch) {
             throw new UnsupportedOperationException();
         }
 
         @Override
         public void doAndProcessMove(org.optaplanner.core.impl.heuristic.move.Move<Solution_> move,
-                boolean assertMoveScoreFromScratch, java.util.function.Consumer<Score_> moveProcessor) {
+                boolean assertMoveScoreFromScratch, java.util.function.Consumer<InnerScore<Score_>> moveProcessor) {
             throw new UnsupportedOperationException();
         }
 
@@ -265,28 +266,28 @@ public final class ShadowVariableUpdateHelper<Solution_> {
         }
 
         @Override
-        public void assertExpectedWorkingScore(Score_ expectedWorkingScore, Object completedAction) {
+        public void assertExpectedWorkingScore(InnerScore<Score_> expectedWorkingInnerScore, Object completedAction) {
             // No-op
         }
 
         @Override
-        public void assertShadowVariablesAreNotStale(Score_ expectedWorkingScore, Object completedAction) {
+        public void assertShadowVariablesAreNotStale(InnerScore<Score_> expectedWorkingInnerScore, Object completedAction) {
             // No-op
         }
 
         @Override
-        public void assertWorkingScoreFromScratch(Score_ workingScore, Object completedAction) {
+        public void assertWorkingScoreFromScratch(InnerScore<Score_> workingInnerScore, Object completedAction) {
             // No-op
         }
 
         @Override
-        public void assertPredictedScoreFromScratch(Score_ predictedScore, Object completedAction) {
+        public void assertPredictedScoreFromScratch(InnerScore<Score_> predictedInnerScore, Object completedAction) {
             // No-op
         }
 
         @Override
         public void assertExpectedUndoMoveScore(org.optaplanner.core.impl.heuristic.move.Move<Solution_> move,
-                Score_ beforeMoveScore) {
+                InnerScore<Score_> beforeMoveInnerScore) {
             // No-op
         }
 

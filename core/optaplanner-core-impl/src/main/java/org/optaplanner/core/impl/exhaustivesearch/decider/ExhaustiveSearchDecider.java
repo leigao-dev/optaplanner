@@ -10,6 +10,7 @@ import org.optaplanner.core.impl.exhaustivesearch.scope.ExhaustiveSearchStepScop
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.heuristic.selector.entity.mimic.ManualEntityMimicRecorder;
 import org.optaplanner.core.impl.heuristic.selector.move.MoveSelector;
+import org.optaplanner.core.impl.score.director.InnerScore;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.recaller.BestSolutionRecaller;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
@@ -121,6 +122,7 @@ public final class ExhaustiveSearchDecider<Solution_> implements ExhaustiveSearc
         stepScope.setSelectedMoveCount((long) moveIndex);
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     private <Score_ extends Score<Score_>> void doMove(ExhaustiveSearchStepScope<Solution_> stepScope,
             ExhaustiveSearchNode moveNode) {
         InnerScoreDirector<Solution_, Score_> scoreDirector = stepScope.getScoreDirector();
@@ -128,12 +130,18 @@ public final class ExhaustiveSearchDecider<Solution_> implements ExhaustiveSearc
         Move<Solution_> move = moveNode.getMove();
         Move<Solution_> undoMove = move.doMove(scoreDirector);
         moveNode.setUndoMove(undoMove);
+        InnerScore<Score_> innerScore = scoreDirector.calculateScore();
+        moveNode.setInnerScore(innerScore);
+        if (assertMoveScoreFromScratch) {
+            scoreDirector.assertWorkingScoreFromScratch(innerScore, move);
+        }
         processMove(stepScope, moveNode);
         undoMove.doMoveOnly(scoreDirector);
         if (assertExpectedUndoMoveScore) {
             // In BRUTE_FORCE a stepScore can be null because it was not calculated
-            if (stepScope.getStartingStepScore() != null) {
-                scoreDirector.assertExpectedUndoMoveScore(move, (Score_) stepScope.getStartingStepScore());
+            InnerScore startingStepScore = (InnerScore) stepScope.getStartingStepInnerScore();
+            if (startingStepScore != null) {
+                scoreDirector.assertExpectedUndoMoveScore(move, startingStepScore);
             }
         }
         LOGGER.trace("{}        Move treeId ({}), score ({}), expandable ({}), move ({}).",
@@ -141,40 +149,41 @@ public final class ExhaustiveSearchDecider<Solution_> implements ExhaustiveSearc
                 moveNode.getTreeId(), moveNode.getScore(), moveNode.isExpandable(), moveNode.getMove());
     }
 
-    private <Score_ extends Score<Score_>> void processMove(ExhaustiveSearchStepScope<Solution_> stepScope,
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private void processMove(ExhaustiveSearchStepScope<Solution_> stepScope,
             ExhaustiveSearchNode moveNode) {
         ExhaustiveSearchPhaseScope<Solution_> phaseScope = stepScope.getPhaseScope();
         boolean lastLayer = moveNode.isLastLayer();
         if (!scoreBounderEnabled) {
             if (lastLayer) {
-                Score_ score = phaseScope.calculateScore();
-                moveNode.setScore(score);
+                InnerScore innerScore = phaseScope.calculateScore();
+                moveNode.setInnerScore(innerScore);
                 if (assertMoveScoreFromScratch) {
-                    phaseScope.assertWorkingScoreFromScratch(score, moveNode.getMove());
+                    phaseScope.assertWorkingScoreFromScratch(innerScore, moveNode.getMove());
                 }
-                bestSolutionRecaller.processWorkingSolutionDuringMove(score, stepScope);
+                bestSolutionRecaller.processWorkingSolutionDuringMove(innerScore, stepScope);
             } else {
                 phaseScope.addExpandableNode(moveNode);
             }
         } else {
-            Score_ score = phaseScope.calculateScore();
-            moveNode.setScore(score);
+            InnerScore innerScore = phaseScope.calculateScore();
+            moveNode.setInnerScore(innerScore);
             if (assertMoveScoreFromScratch) {
-                phaseScope.assertWorkingScoreFromScratch(score, moveNode.getMove());
+                phaseScope.assertWorkingScoreFromScratch(innerScore, moveNode.getMove());
             }
             if (lastLayer) {
                 // There is no point in bounding a fully initialized score
-                phaseScope.registerPessimisticBound(score);
-                bestSolutionRecaller.processWorkingSolutionDuringMove(score, stepScope);
+                phaseScope.registerPessimisticBound(innerScore.raw());
+                bestSolutionRecaller.processWorkingSolutionDuringMove(innerScore, stepScope);
             } else {
-                InnerScoreDirector<Solution_, Score_> scoreDirector = phaseScope.getScoreDirector();
-                Score_ optimisticBound = (Score_) scoreBounder.calculateOptimisticBound(scoreDirector, score);
+                var scoreDirector = phaseScope.getScoreDirector();
+                Score optimisticBound = (Score) scoreBounder.calculateOptimisticBound(scoreDirector, innerScore.raw());
                 moveNode.setOptimisticBound(optimisticBound);
-                Score_ bestPessimisticBound = (Score_) phaseScope.getBestPessimisticBound();
+                Score bestPessimisticBound = (Score) phaseScope.getBestPessimisticBound();
                 if (optimisticBound.compareTo(bestPessimisticBound) > 0) {
                     // It's still worth investigating this node further (no need to prune it)
                     phaseScope.addExpandableNode(moveNode);
-                    Score_ pessimisticBound = (Score_) scoreBounder.calculatePessimisticBound(scoreDirector, score);
+                    Score pessimisticBound = (Score) scoreBounder.calculatePessimisticBound(scoreDirector, innerScore.raw());
                     phaseScope.registerPessimisticBound(pessimisticBound);
                 }
             }

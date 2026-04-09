@@ -18,6 +18,7 @@ import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.VariableDescriptor;
 import org.optaplanner.core.impl.score.director.AbstractScoreDirector;
+import org.optaplanner.core.impl.score.director.InnerScore;
 
 /**
  * Drools implementation of {@link ScoreDirector}, which directs the Rule Engine to calculate the {@link Score}
@@ -77,12 +78,14 @@ public class DrlScoreDirector<Solution_, Score_ extends Score<Score_>>
     }
 
     @Override
-    public Score_ calculateScore() {
+    public InnerScore<Score_> calculateScore() {
         variableListenerSupport.assertNotificationQueuesAreEmpty();
         kieSession.fireAllRules();
         Score_ score = scoreHolder.extractScore(workingInitScore);
+        int unassignedCount = workingInitScore == 0 ? 0 : -workingInitScore;
+        InnerScore<Score_> innerScore = new InnerScore<>(score, unassignedCount);
         setCalculatedScore(score);
-        return score;
+        return innerScore;
     }
 
     @Override

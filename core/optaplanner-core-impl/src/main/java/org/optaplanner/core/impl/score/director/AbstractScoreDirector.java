@@ -139,6 +139,16 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         return variableListenerSupport;
     }
 
+    /**
+     * Returns the current working initialization score.
+     * This is a negative number (or zero) that tracks how many variables are uninitialized.
+     *
+     * @return the working init score, negative or zero
+     */
+    public int getWorkingInitScore() {
+        return workingInitScore == null ? 0 : workingInitScore;
+    }
+
     // ************************************************************************
     // Complex methods
     // ************************************************************************
@@ -197,9 +207,9 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     }
 
     @Override
-    public Score_ doAndProcessMove(Move<Solution_> move, boolean assertMoveScoreFromScratch) {
+    public InnerScore<Score_> doAndProcessMove(Move<Solution_> move, boolean assertMoveScoreFromScratch) {
         Move<Solution_> undoMove = move.doMove(this);
-        Score_ score = calculateScore();
+        InnerScore<Score_> score = calculateScore();
         if (assertMoveScoreFromScratch) {
             assertWorkingScoreFromScratch(score, move);
         }
@@ -208,9 +218,10 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     }
 
     @Override
-    public void doAndProcessMove(Move<Solution_> move, boolean assertMoveScoreFromScratch, Consumer<Score_> moveProcessor) {
+    public void doAndProcessMove(Move<Solution_> move, boolean assertMoveScoreFromScratch,
+            Consumer<InnerScore<Score_>> moveProcessor) {
         Move<Solution_> undoMove = move.doMove(this);
-        Score_ score = calculateScore();
+        InnerScore<Score_> score = calculateScore();
         if (assertMoveScoreFromScratch) {
             assertWorkingScoreFromScratch(score, move);
         }
@@ -555,19 +566,19 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     // ************************************************************************
 
     @Override
-    public void assertExpectedWorkingScore(Score_ expectedWorkingScore, Object completedAction) {
-        Score_ workingScore = calculateScore();
-        if (!expectedWorkingScore.equals(workingScore)) {
+    public void assertExpectedWorkingScore(InnerScore<Score_> expectedWorkingInnerScore, Object completedAction) {
+        InnerScore<Score_> workingInnerScore = calculateScore();
+        if (!expectedWorkingInnerScore.equals(workingInnerScore)) {
             throw new IllegalStateException(
-                    "Score corruption (" + expectedWorkingScore.subtract(workingScore).toShortString()
-                            + "): the expectedWorkingScore (" + expectedWorkingScore
-                            + ") is not the workingScore (" + workingScore
+                    "Score corruption (" + expectedWorkingInnerScore.raw().subtract(workingInnerScore.raw()).toShortString()
+                            + "): the expectedWorkingInnerScore (" + expectedWorkingInnerScore
+                            + ") is not the workingInnerScore (" + workingInnerScore
                             + ") after completedAction (" + completedAction + ").");
         }
     }
 
     @Override
-    public void assertShadowVariablesAreNotStale(Score_ expectedWorkingScore, Object completedAction) {
+    public void assertShadowVariablesAreNotStale(InnerScore<Score_> expectedWorkingInnerScore, Object completedAction) {
         String violationMessage = variableListenerSupport.createShadowVariablesViolationMessage();
         if (violationMessage != null) {
             throw new IllegalStateException(
@@ -575,14 +586,14 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
                             + completedAction + "):\n"
                             + violationMessage);
         }
-        Score_ workingScore = calculateScore();
-        if (!expectedWorkingScore.equals(workingScore)) {
-            assertWorkingScoreFromScratch(workingScore,
-                    "assertShadowVariablesAreNotStale(" + expectedWorkingScore + ", " + completedAction + ")");
+        InnerScore<Score_> workingInnerScore = calculateScore();
+        if (!expectedWorkingInnerScore.equals(workingInnerScore)) {
+            assertWorkingScoreFromScratch(workingInnerScore,
+                    "assertShadowVariablesAreNotStale(" + expectedWorkingInnerScore + ", " + completedAction + ")");
             throw new IllegalStateException("Impossible " + VariableListener.class.getSimpleName() + " corruption ("
-                    + expectedWorkingScore.subtract(workingScore).toShortString() + "):"
-                    + " the expectedWorkingScore (" + expectedWorkingScore
-                    + ") is not the workingScore (" + workingScore
+                    + expectedWorkingInnerScore.raw().subtract(workingInnerScore.raw()).toShortString() + "):"
+                    + " the expectedWorkingInnerScore (" + expectedWorkingInnerScore
+                    + ") is not the workingInnerScore (" + workingInnerScore
                     + ") after all " + VariableListener.class.getSimpleName()
                     + "s were triggered without changes to the genuine variables"
                     + " after completedAction (" + completedAction + ").\n"
@@ -609,16 +620,16 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     }
 
     @Override
-    public void assertWorkingScoreFromScratch(Score_ workingScore, Object completedAction) {
-        assertScoreFromScratch(workingScore, completedAction, false);
+    public void assertWorkingScoreFromScratch(InnerScore<Score_> workingInnerScore, Object completedAction) {
+        assertScoreFromScratch(workingInnerScore, completedAction, false);
     }
 
     @Override
-    public void assertPredictedScoreFromScratch(Score_ workingScore, Object completedAction) {
-        assertScoreFromScratch(workingScore, completedAction, true);
+    public void assertPredictedScoreFromScratch(InnerScore<Score_> predictedInnerScore, Object completedAction) {
+        assertScoreFromScratch(predictedInnerScore, completedAction, true);
     }
 
-    private void assertScoreFromScratch(Score_ score, Object completedAction, boolean predicted) {
+    private void assertScoreFromScratch(InnerScore<Score_> innerScore, Object completedAction, boolean predicted) {
         InnerScoreDirectorFactory<Solution_, Score_> assertionScoreDirectorFactory = scoreDirectorFactory
                 .getAssertionScoreDirectorFactory();
         if (assertionScoreDirectorFactory == null) {
@@ -628,14 +639,14 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
                 assertionScoreDirectorFactory.buildScoreDirector(false,
                         true)) {
             uncorruptedScoreDirector.setWorkingSolution(workingSolution);
-            Score_ uncorruptedScore = uncorruptedScoreDirector.calculateScore();
-            if (!score.equals(uncorruptedScore)) {
+            InnerScore<Score_> uncorruptedInnerScore = uncorruptedScoreDirector.calculateScore();
+            if (!innerScore.equals(uncorruptedInnerScore)) {
                 String scoreCorruptionAnalysis = buildScoreCorruptionAnalysis(uncorruptedScoreDirector, predicted);
                 String shadowVariableAnalysis = buildShadowVariableAnalysis(predicted);
                 throw new IllegalStateException(
-                        "Score corruption (" + score.subtract(uncorruptedScore).toShortString()
-                                + "): the " + (predicted ? "predictedScore" : "workingScore") + " (" + score
-                                + ") is not the uncorruptedScore (" + uncorruptedScore
+                        "Score corruption (" + innerScore.raw().subtract(uncorruptedInnerScore.raw()).toShortString()
+                                + "): the " + (predicted ? "predictedInnerScore" : "workingInnerScore") + " (" + innerScore
+                                + ") is not the uncorruptedInnerScore (" + uncorruptedInnerScore
                                 + ") after completedAction (" + completedAction + "):\n"
                                 + scoreCorruptionAnalysis + "\n"
                                 + shadowVariableAnalysis);
@@ -644,20 +655,20 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     }
 
     @Override
-    public void assertExpectedUndoMoveScore(Move<Solution_> move, Score_ beforeMoveScore) {
-        Score_ undoScore = calculateScore();
-        if (!undoScore.equals(beforeMoveScore)) {
+    public void assertExpectedUndoMoveScore(Move<Solution_> move, InnerScore<Score_> beforeMoveInnerScore) {
+        InnerScore<Score_> undoInnerScore = calculateScore();
+        if (!undoInnerScore.equals(beforeMoveInnerScore)) {
             logger.trace("        Corruption detected. Diagnosing...");
             // TODO PLANNER-421 Avoid undoMove.toString() because it's stale (because the move is already done)
             String undoMoveString = "Undo(" + move + ")";
             // Precondition: assert that there are probably no corrupted constraints
-            assertWorkingScoreFromScratch(undoScore, undoMoveString);
+            assertWorkingScoreFromScratch(undoInnerScore, undoMoveString);
             // Precondition: assert that shadow variables aren't stale after doing the undoMove
-            assertShadowVariablesAreNotStale(undoScore, undoMoveString);
-            String scoreDifference = undoScore.subtract(beforeMoveScore).toShortString();
+            assertShadowVariablesAreNotStale(undoInnerScore, undoMoveString);
+            String scoreDifference = undoInnerScore.raw().subtract(beforeMoveInnerScore.raw()).toShortString();
             throw new IllegalStateException("UndoMove corruption (" + scoreDifference
-                    + "): the beforeMoveScore (" + beforeMoveScore + ") is not the undoScore (" + undoScore
-                    + ") which is the uncorruptedScore (" + undoScore + ") of the workingSolution.\n"
+                    + "): the beforeMoveInnerScore (" + beforeMoveInnerScore + ") is not the undoInnerScore (" + undoInnerScore
+                    + ") which is the uncorruptedInnerScore (" + undoInnerScore + ") of the workingSolution.\n"
                     + "  1) Enable EnvironmentMode " + EnvironmentMode.FULL_ASSERT
                     + " (if you haven't already) to fail-faster in case there's a score corruption or variable listener corruption.\n"
                     + "  2) Check the Move.createUndoMove(...) method of the moveClass (" + move.getClass() + ")."
