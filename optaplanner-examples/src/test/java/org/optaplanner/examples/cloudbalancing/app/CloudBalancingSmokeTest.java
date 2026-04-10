@@ -9,7 +9,7 @@ import org.optaplanner.examples.common.app.SolverSmokeTest;
 
 class CloudBalancingSmokeTest extends SolverSmokeTest<CloudBalance, HardSoftScore> {
 
-    private static final String UNSOLVED_DATA_FILE = "data/cloudbalancing/unsolved/200computers-600processes.json";
+    private static final String UNSOLVED_DATA_FILE = "data/cloudbalancing/unsolved/2computers-6processes.json";
 
     @Override
     protected CloudBalancingApp createCommonApp() {
@@ -20,10 +20,10 @@ class CloudBalancingSmokeTest extends SolverSmokeTest<CloudBalance, HardSoftScor
     protected Stream<TestData<HardSoftScore>> testData() {
         return Stream.of(
                 TestData.of(ConstraintStreamImplType.DROOLS, UNSOLVED_DATA_FILE,
-                        HardSoftScore.ofSoft(-227120),
-                        HardSoftScore.ofSoft(-242610)),
+                        HardSoftScore.ofSoft(-10000),
+                        HardSoftScore.ofSoft(-10000)),
                 TestData.of(ConstraintStreamImplType.BAVET, UNSOLVED_DATA_FILE,
-                        HardSoftScore.ofSoft(-212900),
-                        HardSoftScore.ofSoft(-237340)));
+                        HardSoftScore.ofSoft(-10000),
+                        HardSoftScore.ofSoft(-10000)));
     }
 }

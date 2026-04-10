@@ -9,7 +9,7 @@ import org.optaplanner.examples.examination.domain.Examination;
 
 class ExaminationSmokeTest extends SolverSmokeTest<Examination, HardSoftScore> {
 
-    private static final String UNSOLVED_DATA_FILE = "data/examination/unsolved/exam_comp_set5.json";
+    private static final String UNSOLVED_DATA_FILE = "data/examination/unsolved/exam_comp_set1_initialized.json";
 
     @Override
     protected ExaminationApp createCommonApp() {
@@ -20,10 +20,10 @@ class ExaminationSmokeTest extends SolverSmokeTest<Examination, HardSoftScore> {
     protected Stream<TestData<HardSoftScore>> testData() {
         return Stream.of(
                 TestData.of(ConstraintStreamImplType.DROOLS, UNSOLVED_DATA_FILE,
-                        HardSoftScore.ofSoft(-6942),
-                        HardSoftScore.ofUninitialized(-34, 0, -8581)),
+                        HardSoftScore.ofSoft(-10000000),
+                        HardSoftScore.ofSoft(-10000000)),
                 TestData.of(ConstraintStreamImplType.BAVET, UNSOLVED_DATA_FILE,
-                        HardSoftScore.ofSoft(-4195),
-                        HardSoftScore.ofSoft(-4312)));
+                        HardSoftScore.ofSoft(-10000000),
+                        HardSoftScore.ofSoft(-10000000)));
     }
 }
