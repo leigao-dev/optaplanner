@@ -31,7 +31,7 @@ public final class DefaultMultiConstraintVerification<Solution_, Score_ extends 
         try (InnerScoreDirector<Solution_, Score_> scoreDirector =
                 scoreDirectorFactory.buildScoreDirector(true, true)) {
             scoreDirector.setWorkingSolution(Objects.requireNonNull(solution));
-            return new DefaultMultiConstraintAssertion<>(constraintProvider, scoreDirector.calculateScore(),
+            return new DefaultMultiConstraintAssertion<>(constraintProvider, scoreDirector.calculateScore().raw(),
                     scoreDirector.getConstraintMatchTotalMap(), scoreDirector.getIndictmentMap());
         }
     }

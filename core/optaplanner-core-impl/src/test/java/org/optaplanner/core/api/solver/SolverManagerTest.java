@@ -15,10 +15,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
@@ -653,5 +656,180 @@ class SolverManagerTest {
         TestdataSolution result = solverJob.getFinalBestSolution();
         assertThat(result).isSameAs(inputProblem);
         assertThat(solverJob.isTerminatedEarly()).isTrue();
+    }
+
+    /**
+     * Extended regression test (beyond Timefold coverage):
+     * Verifies that when multiple problem changes are submitted rapidly,
+     * all futures complete and all changes are applied.
+     */
+    @Test
+    @Timeout(60)
+    void multipleProblemChanges_completeAllFutures() throws InterruptedException, ExecutionException {
+        SolverConfig solverConfig = PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class);
+        solverConfig.setDaemon(true);
+        solverManager = SolverManager.create(solverConfig);
+        final long problemId = 1L;
+
+        final int entityAndValueCount = 4;
+        AtomicReference<TestdataSolution> bestSolution = new AtomicReference<>();
+        solverManager.solveAndListen(problemId,
+                id -> PlannerTestUtils.generateTestdataSolution("s1", entityAndValueCount),
+                bestSolution::set);
+
+        int changeCount = 5;
+        List<CompletableFuture<Void>> futures = new ArrayList<>(changeCount);
+        for (int i = 0; i < changeCount; i++) {
+            final int index = i;
+            CompletableFuture<Void> future = solverManager
+                    .addProblemChange(problemId, (workingSolution, problemChangeDirector) -> {
+                        problemChangeDirector.addProblemFact(new TestdataValue("addedValue" + index),
+                                workingSolution.getValueList()::add);
+                    });
+            futures.add(future);
+        }
+
+        // Wait for all futures to complete
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get();
+        for (int i = 0; i < changeCount; i++) {
+            assertThat(futures.get(i)).isCompleted();
+        }
+        assertThat(bestSolution.get().getValueList()).hasSize(entityAndValueCount + changeCount);
+    }
+
+    /**
+     * Extended regression test (beyond Timefold coverage):
+     * Verifies that terminateEarly() with a pending problem change doesn't cause
+     * the future to hang indefinitely (either completes or is cancelled).
+     */
+    @Test
+    @Timeout(60)
+    void terminateEarly_withPendingProblemChange_futureCompletesOrCancels()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        CountDownLatch solvingPausedLatch = new CountDownLatch(1);
+        CountDownLatch problemChangeSubmittedLatch = new CountDownLatch(1);
+        PhaseConfig<?> pausedPhaseConfig = new CustomPhaseConfig().withCustomPhaseCommands(
+                scoreDirector -> {
+                    try {
+                        solvingPausedLatch.countDown();
+                        // Wait until the problem change is submitted before proceeding
+                        problemChangeSubmittedLatch.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+
+        SolverConfig solverConfig = PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class)
+                .withPhases(pausedPhaseConfig, new ConstructionHeuristicPhaseConfig());
+        SolverManagerConfig solverManagerConfig = new SolverManagerConfig().withParallelSolverCount("1");
+        solverManager = SolverManager.create(solverConfig, solverManagerConfig);
+
+        final long problemId = 1L;
+        final int entityAndValueCount = 4;
+        AtomicReference<TestdataSolution> bestSolution = new AtomicReference<>();
+        SolverJob<TestdataSolution, Long> solverJob = solverManager.solveAndListen(problemId,
+                id -> PlannerTestUtils.generateTestdataSolution("s1", entityAndValueCount),
+                bestSolution::set);
+
+        // Wait for solver to start
+        solvingPausedLatch.await();
+
+        // Submit problem change
+        CompletableFuture<Void> futureChange = solverManager
+                .addProblemChange(problemId, (workingSolution, problemChangeDirector) -> {
+                    problemChangeDirector.addProblemFact(new TestdataValue("addedValue"),
+                            workingSolution.getValueList()::add);
+                });
+
+        problemChangeSubmittedLatch.countDown();
+
+        // Terminate early
+        solverJob.terminateEarly();
+
+        // The future should either complete or be cancelled
+        try {
+            futureChange.get(5, TimeUnit.SECONDS);
+            assertThat(futureChange).isCompleted();
+        } catch (CancellationException | TimeoutException e) {
+            // Acceptable: future may be cancelled during terminateEarly
+            assertThat(futureChange.isDone() || futureChange.isCancelled()).isTrue();
+        }
+        assertThat(solverJob.isTerminatedEarly()).isTrue();
+    }
+
+    /**
+     * Regression test: slow final consumer + interrupted solver thread must not
+     * produce pseudo-failures like "Interrupted when closing the consumer" or
+     * "Solving failed for problemId".
+     * <p>
+     * The solver thread enters consumeFinalBestSolution() with its interrupt flag set
+     * (from terminateEarly's cancel(true)). If the flag were restored after clearing,
+     * the blocking acquire() in ConsumerSupport.close() would throw an
+     * IllegalStateException, causing a pseudo-failure.
+     */
+    @Test
+    @Timeout(60)
+    void slowFinalConsumer_withInterruptedSolverThread_noPseudoFailure()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        CountDownLatch solvingPausedLatch = new CountDownLatch(1);
+        CountDownLatch finalConsumerStartedLatch = new CountDownLatch(1);
+        CountDownLatch finalConsumerUnblockedLatch = new CountDownLatch(1);
+        AtomicReference<Throwable> exceptionHandlerError = new AtomicReference<>();
+        AtomicReference<TestdataSolution> finalBestSolutionRef = new AtomicReference<>();
+
+        PhaseConfig<?> pausedPhaseConfig = new CustomPhaseConfig().withCustomPhaseCommands(
+                scoreDirector -> {
+                    solvingPausedLatch.countDown();
+                });
+
+        SolverConfig solverConfig = PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class)
+                .withPhases(pausedPhaseConfig);
+
+        BiConsumer<Long, Throwable> exceptionHandler = (problemId, throwable) -> {
+            // Capture the exception but don't rethrow — we just check it later
+            exceptionHandlerError.set(throwable);
+        };
+
+        Consumer<TestdataSolution> finalBestSolutionConsumer = solution -> {
+            finalConsumerStartedLatch.countDown();
+            try {
+                // Simulate a slow final consumer (e.g., I/O, DB write)
+                finalConsumerUnblockedLatch.await(10, TimeUnit.SECONDS);
+                finalBestSolutionRef.set(solution);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        solverManager = SolverManager.create(solverConfig, new SolverManagerConfig().withParallelSolverCount("1"));
+        final long problemId = 1L;
+        SolverJob<TestdataSolution, Long> solverJob = solverManager.solveAndListen(problemId,
+                id -> PlannerTestUtils.generateTestdataSolution("s1", 4),
+                bestSolution -> {
+                },
+                finalBestSolutionConsumer,
+                exceptionHandler);
+
+        // Wait for solver to finish its phase
+        solvingPausedLatch.await();
+
+        // Terminate early — this will interrupt the solver thread via cancel(true)
+        solverJob.terminateEarly();
+
+        // Wait for the final consumer to start (confirms solver thread reached consumeFinalBestSolution)
+        assertThat(finalConsumerStartedLatch.await(10, TimeUnit.SECONDS)).isTrue();
+
+        // Release the slow final consumer
+        finalConsumerUnblockedLatch.countDown();
+
+        // Get the final best solution — should complete normally
+        TestdataSolution finalSolution = solverJob.getFinalBestSolution();
+        assertThat(finalSolution).isNotNull();
+        assertThat(finalBestSolutionRef.get()).isNotNull();
+
+        // Verify no pseudo-failure in the exception handler
+        assertThat(exceptionHandlerError.get())
+                .as("Exception handler should not receive pseudo-failures like 'Interrupted when closing' or 'Solving failed'")
+                .isNull();
     }
 }

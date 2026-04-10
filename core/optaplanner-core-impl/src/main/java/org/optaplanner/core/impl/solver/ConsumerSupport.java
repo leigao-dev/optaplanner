@@ -55,12 +55,20 @@ final class ConsumerSupport<Solution_, ProblemId_> implements AutoCloseable {
         // Make sure the final best solution is consumed by the intermediate best solution consumer first.
         // Situation:
         // The consumer is consuming the last but one best solution. The final best solution is waiting for the consumer.
-        if (bestSolutionConsumer != null) {
+        // The isShutdown() guard handles the case where SolverManager.close() or a forced shutdown
+        // races with this solver thread's local currentConsumerSupport termination path.
+        if (bestSolutionConsumer != null && !consumerExecutor.isShutdown()) {
             scheduleIntermediateBestSolutionConsumption();
         }
         // Submitted to the same single-thread executor; FIFO guarantees this runs after the intermediate above.
-        scheduleFinalBestSolutionConsumption(finalBestSolution)
-                .whenComplete((unused, throwable) -> activeConsumption.release());
+        if (!consumerExecutor.isShutdown()) {
+            scheduleFinalBestSolutionConsumption(finalBestSolution)
+                    .whenComplete((unused, throwable) -> activeConsumption.release());
+        } else {
+            // Executor already shut down (e.g., from a concurrent SolverManager.close());
+            // just release the permit so close() can proceed.
+            activeConsumption.release();
+        }
     }
 
     /**
@@ -131,10 +139,21 @@ final class ConsumerSupport<Solution_, ProblemId_> implements AutoCloseable {
     @Override
     public void close() {
         if (consumerExecutor.isShutdown()) {
-            return; // Already closed, do nothing.
+            return;
         }
-        consumerExecutor.shutdownNow();
-        bestSolutionHolder.cancelPendingChanges();
+        try {
+            // Block until the active consumption completes.
+            // close() is called from solvingTerminated() after the solver has stopped,
+            // so waiting here does not block solver progress.
+            activeConsumption.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted when closing the consumer.", e);
+        } finally {
+            bestSolutionHolder.cancelPendingChanges();
+            consumerExecutor.shutdownNow();
+            activeConsumption.release();
+        }
     }
 
     private void disposeConsumerThread() {

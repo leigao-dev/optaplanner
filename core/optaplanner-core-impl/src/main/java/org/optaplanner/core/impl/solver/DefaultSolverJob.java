@@ -9,7 +9,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -46,8 +48,9 @@ public final class DefaultSolverJob<Solution_, ProblemId_> implements SolverJob<
     private final CountDownLatch terminatedLatch;
     private final ReentrantLock solverStatusModifyingLock;
     private Future<Solution_> finalBestSolutionFuture;
-    private ConsumerSupport<Solution_, ProblemId_> consumerSupport;
+    private final AtomicReference<ConsumerSupport<Solution_, ProblemId_>> consumerSupport = new AtomicReference<>();
     private final AtomicBoolean terminatedEarly = new AtomicBoolean(false);
+    private final AtomicBoolean terminationFinalized = new AtomicBoolean(false);
     private final BestSolutionHolder<Solution_> bestSolutionHolder = new BestSolutionHolder<>();
 
     public DefaultSolverJob(
@@ -102,13 +105,20 @@ public final class DefaultSolverJob<Solution_, ProblemId_> implements SolverJob<
             ConsumerSupport<Solution_, ProblemId_> currentConsumerSupport =
                     new ConsumerSupport<>(getProblemId(), bestSolutionConsumer, finalBestSolutionConsumer,
                             exceptionHandler, bestSolutionHolder);
-            consumerSupport = currentConsumerSupport;
+            ConsumerSupport<Solution_, ProblemId_> oldConsumerSupport = consumerSupport.getAndSet(currentConsumerSupport);
+            if (oldConsumerSupport != null) {
+                throw new IllegalStateException("Impossible state: the consumerSupport was already set.");
+            }
 
             Solution_ problem = problemFinder.apply(problemId);
             // add a phase lifecycle listener that unlock the solver status lock when solving started
             solver.addPhaseLifecycleListener(new UnlockLockPhaseLifecycleListener());
             solver.addEventListener(this::onBestSolutionChangedEvent);
             final Solution_ finalBestSolution = solver.solve(problem);
+            // Clear the interrupt flag set by terminateEarly() cancel(true) or thread pool shutdown.
+            // The interruption is a normal termination signal here, and the solver thread's lifecycle
+            // is ending, so we do not restore the interrupt flag.
+            Thread.interrupted();
             currentConsumerSupport.consumeFinalBestSolution(finalBestSolution);
             return finalBestSolution;
         } catch (Exception e) {
@@ -130,14 +140,21 @@ public final class DefaultSolverJob<Solution_, ProblemId_> implements SolverJob<
     }
 
     private void onBestSolutionChangedEvent(BestSolutionChangedEvent<Solution_> bestSolutionChangedEvent) {
-        consumerSupport.consumeIntermediateBestSolution(bestSolutionChangedEvent.getNewBestSolution(),
-                () -> bestSolutionChangedEvent.isEveryProblemChangeProcessed());
+        ConsumerSupport<Solution_, ProblemId_> currentConsumerSupport = consumerSupport.get();
+        if (currentConsumerSupport != null) {
+            currentConsumerSupport.consumeIntermediateBestSolution(bestSolutionChangedEvent.getNewBestSolution(),
+                    () -> bestSolutionChangedEvent.isEveryProblemChangeProcessed());
+        }
     }
 
     private void solvingTerminated() {
+        if (!terminationFinalized.compareAndSet(false, true)) {
+            return; // Idempotent: only the first call performs cleanup
+        }
         solverStatus = SolverStatus.NOT_SOLVING;
         solverManager.unregisterSolverJob(problemId);
         terminatedLatch.countDown();
+        close();
     }
 
     // TODO Future features
@@ -159,7 +176,9 @@ public final class DefaultSolverJob<Solution_, ProblemId_> implements SolverJob<
 
     @Override
     public void terminateEarly() {
-        terminatedEarly.set(true);
+        if (!terminatedEarly.compareAndSet(false, true)) {
+            return;
+        }
         try {
             solverStatusModifyingLock.lock();
             switch (solverStatus) {
@@ -179,8 +198,17 @@ public final class DefaultSolverJob<Solution_, ProblemId_> implements SolverJob<
                     throw new IllegalStateException("Unsupported solverStatus (" + solverStatus + ").");
             }
             try {
-                // Don't return until bestSolutionConsumer won't be called anymore
-                terminatedLatch.await();
+                // Wait until the solver job reaches termination or timeout escalation is needed.
+                boolean terminatedCorrectly = terminatedLatch.await(60, TimeUnit.SECONDS);
+                if (!terminatedCorrectly) {
+                    LOGGER.warn("The terminateEarly() call did not complete within 60 seconds for problemId ({}). "
+                            + "Forcing cancellation.", problemId);
+                    Future<Solution_> future = finalBestSolutionFuture;
+                    if (future != null && !future.isDone()) {
+                        future.cancel(true);
+                    }
+                    solvingTerminated();
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 LOGGER.warn("The terminateEarly() call is interrupted.", e);
@@ -223,9 +251,9 @@ public final class DefaultSolverJob<Solution_, ProblemId_> implements SolverJob<
     }
 
     void close() {
-        if (consumerSupport != null) {
-            consumerSupport.close();
-            consumerSupport = null;
+        ConsumerSupport<Solution_, ProblemId_> currentConsumerSupport = consumerSupport.getAndSet(null);
+        if (currentConsumerSupport != null) {
+            currentConsumerSupport.close();
         }
     }
 

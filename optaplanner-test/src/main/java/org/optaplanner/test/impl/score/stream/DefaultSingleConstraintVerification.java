@@ -25,7 +25,7 @@ public final class DefaultSingleConstraintVerification<Solution_, Score_ extends
     public DefaultSingleConstraintAssertion<Solution_, Score_> givenSolution(Solution_ solution) {
         try (InnerScoreDirector<Solution_, Score_> scoreDirector = scoreDirectorFactory.buildScoreDirector(true, true)) {
             scoreDirector.setWorkingSolution(Objects.requireNonNull(solution));
-            return new DefaultSingleConstraintAssertion<>(scoreDirectorFactory, scoreDirector.calculateScore(),
+            return new DefaultSingleConstraintAssertion<>(scoreDirectorFactory, scoreDirector.calculateScore().raw(),
                     scoreDirector.getConstraintMatchTotalMap(), scoreDirector.getIndictmentMap());
         }
     }

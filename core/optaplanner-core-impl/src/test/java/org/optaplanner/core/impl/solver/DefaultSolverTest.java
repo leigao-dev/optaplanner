@@ -348,8 +348,12 @@ class DefaultSolverTest {
             if (step.get() == 0) {
                 assertThat(
                         meterRegistry.getMeasurement(SolverMetric.BEST_SCORE.getMeterId() + ".soft.score", "VALUE").intValue())
-                        .isEqualTo(1);
+                        .isEqualTo(0);
             } else if (step.get() == 1) {
+                assertThat(
+                        meterRegistry.getMeasurement(SolverMetric.BEST_SCORE.getMeterId() + ".soft.score", "VALUE").intValue())
+                        .isEqualTo(1);
+            } else if (step.get() == 2) {
                 assertThat(
                         meterRegistry.getMeasurement(SolverMetric.BEST_SCORE.getMeterId() + ".soft.score", "VALUE").intValue())
                         .isEqualTo(2);
@@ -358,7 +362,7 @@ class DefaultSolverTest {
         });
         solution = solver.solve(solution);
 
-        assertThat(step.get()).isEqualTo(1);
+        assertThat(step.get()).isEqualTo(2);
         meterRegistry.publish(solver);
         assertThat(solution).isNotNull();
         assertThat(meterRegistry.getMeasurement(SolverMetric.BEST_SCORE.getMeterId() + ".hard.score", "VALUE").intValue())
