@@ -4,10 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.score.Score;
@@ -30,7 +27,6 @@ import org.optaplanner.core.impl.AbstractFromConfigFactory;
 import org.optaplanner.core.impl.constructionheuristic.DefaultConstructionHeuristicPhaseFactory;
 import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
-import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.heuristic.HeuristicConfigPolicy;
 import org.optaplanner.core.impl.phase.Phase;
 import org.optaplanner.core.impl.phase.PhaseFactory;
@@ -194,43 +190,47 @@ public final class DefaultSolverFactory<Solution_> implements SolverFactory<Solu
         if (ConfigUtils.isEmptyCollection(phaseConfigList_)) {
             Collection<EntityDescriptor<Solution_>> genuineEntityDescriptors =
                     configPolicy.getSolutionDescriptor().getGenuineEntityDescriptors();
-            Map<Class<?>, List<ListVariableDescriptor<Solution_>>> entityClassToListVariableDescriptorListMap =
-                    configPolicy.getSolutionDescriptor()
-                            .getListVariableDescriptors()
-                            .stream()
-                            .collect(Collectors.groupingBy(
-                                    listVariableDescriptor -> listVariableDescriptor.getEntityDescriptor().getEntityClass(),
-                                    Collectors.mapping(Function.identity(), Collectors.toList())));
-
-            phaseConfigList_ = new ArrayList<>(genuineEntityDescriptors.size() + 1);
+            phaseConfigList_ = new ArrayList<>(genuineEntityDescriptors.size() + 2);
             for (EntityDescriptor<Solution_> genuineEntityDescriptor : genuineEntityDescriptors) {
-                ConstructionHeuristicPhaseConfig constructionHeuristicPhaseConfig = new ConstructionHeuristicPhaseConfig();
-                EntityPlacerConfig<?> entityPlacerConfig;
-
-                if (entityClassToListVariableDescriptorListMap.containsKey(genuineEntityDescriptor.getEntityClass())) {
-                    List<ListVariableDescriptor<Solution_>> listVariableDescriptorList =
-                            entityClassToListVariableDescriptorListMap.get(genuineEntityDescriptor.getEntityClass());
-                    if (listVariableDescriptorList.size() != 1) {
-                        // TODO: Do multiple Construction Heuristics for each list variable descriptor?
-                        throw new IllegalArgumentException(
-                                "Construction Heuristic phase does not support multiple list variables ("
-                                        + listVariableDescriptorList + ") for planning entity (" +
-                                        genuineEntityDescriptor.getEntityClass() + ").");
-                    }
-                    entityPlacerConfig =
-                            DefaultConstructionHeuristicPhaseFactory.buildListVariableQueuedValuePlacerConfig(configPolicy,
-                                    listVariableDescriptorList.get(0));
+                if (genuineEntityDescriptor.hasBothListAndBasicVariables()) {
+                    phaseConfigList_.add(buildConstructionHeuristicPhaseConfigForBasicVariables(configPolicy,
+                            genuineEntityDescriptor));
+                    phaseConfigList_.add(buildConstructionHeuristicPhaseConfigForListVariable(configPolicy,
+                            genuineEntityDescriptor));
+                } else if (genuineEntityDescriptor.hasAnyListVariables()) {
+                    phaseConfigList_.add(buildConstructionHeuristicPhaseConfigForListVariable(configPolicy,
+                            genuineEntityDescriptor));
                 } else {
-                    entityPlacerConfig = new QueuedEntityPlacerConfig().withEntitySelectorConfig(AbstractFromConfigFactory
-                            .getDefaultEntitySelectorConfigForEntity(configPolicy, genuineEntityDescriptor));
+                    phaseConfigList_.add(buildConstructionHeuristicPhaseConfigForBasicVariables(configPolicy,
+                            genuineEntityDescriptor));
                 }
-
-                constructionHeuristicPhaseConfig.setEntityPlacerConfig(entityPlacerConfig);
-                phaseConfigList_.add(constructionHeuristicPhaseConfig);
             }
             phaseConfigList_.add(new LocalSearchPhaseConfig());
         }
         return PhaseFactory.buildPhases(phaseConfigList_, configPolicy, bestSolutionRecaller, termination);
+    }
+
+    private ConstructionHeuristicPhaseConfig buildConstructionHeuristicPhaseConfigForBasicVariables(
+            HeuristicConfigPolicy<Solution_> configPolicy, EntityDescriptor<Solution_> entityDescriptor) {
+        ConstructionHeuristicPhaseConfig constructionHeuristicPhaseConfig = new ConstructionHeuristicPhaseConfig();
+        EntityPlacerConfig<?> entityPlacerConfig = new QueuedEntityPlacerConfig().withEntitySelectorConfig(
+                AbstractFromConfigFactory.getDefaultEntitySelectorConfigForEntity(configPolicy, entityDescriptor));
+        constructionHeuristicPhaseConfig.setEntityPlacerConfig(entityPlacerConfig);
+        return constructionHeuristicPhaseConfig;
+    }
+
+    private ConstructionHeuristicPhaseConfig buildConstructionHeuristicPhaseConfigForListVariable(
+            HeuristicConfigPolicy<Solution_> configPolicy, EntityDescriptor<Solution_> entityDescriptor) {
+        if (entityDescriptor.getListVariableDescriptor() == null) {
+            throw new IllegalArgumentException("The planning entity (" + entityDescriptor.getEntityClass()
+                    + ") does not have a list variable.");
+        }
+        ConstructionHeuristicPhaseConfig constructionHeuristicPhaseConfig = new ConstructionHeuristicPhaseConfig();
+        EntityPlacerConfig<?> entityPlacerConfig =
+                DefaultConstructionHeuristicPhaseFactory.buildListVariableQueuedValuePlacerConfig(configPolicy,
+                        entityDescriptor.getListVariableDescriptor());
+        constructionHeuristicPhaseConfig.setEntityPlacerConfig(entityPlacerConfig);
+        return constructionHeuristicPhaseConfig;
     }
 
     // Required for testability as final classes cannot be mocked.

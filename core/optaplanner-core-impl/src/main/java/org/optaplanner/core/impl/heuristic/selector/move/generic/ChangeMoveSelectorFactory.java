@@ -81,14 +81,17 @@ public class ChangeMoveSelectorFactory<Solution_>
                 variableDescriptorList.addAll(entityDescriptor.getGenuineVariableDescriptorList());
             }
         }
-        return buildUnfoldedMoveSelectorConfig(variableDescriptorList);
+        return buildUnfoldedMoveSelectorConfig(configPolicy, variableDescriptorList);
     }
 
     protected MoveSelectorConfig<?> buildUnfoldedMoveSelectorConfig(
-            List<GenuineVariableDescriptor<Solution_>> variableDescriptorList) {
+            HeuristicConfigPolicy<Solution_> configPolicy, List<GenuineVariableDescriptor<Solution_>> variableDescriptorList) {
         List<MoveSelectorConfig> moveSelectorConfigList = new ArrayList<>(variableDescriptorList.size());
         for (GenuineVariableDescriptor<Solution_> variableDescriptor : variableDescriptorList) {
             if (variableDescriptor.isListVariable()) {
+                if (configPolicy.getSolutionDescriptor().hasBothBasicAndListVariables()) {
+                    continue;
+                }
                 // No childMoveSelectorConfig.inherit() because of unfoldedMoveSelectorConfig.inheritFolded()
                 ListChangeMoveSelectorConfig childMoveSelectorConfig =
                         buildListChangeMoveSelectorConfig((ListVariableDescriptor<?>) variableDescriptor, false);

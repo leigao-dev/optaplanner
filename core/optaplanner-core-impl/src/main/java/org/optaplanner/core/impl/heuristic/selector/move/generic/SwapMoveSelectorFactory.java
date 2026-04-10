@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.optaplanner.core.api.domain.variable.PlanningListVariable;
 import org.optaplanner.core.config.heuristic.selector.common.SelectionCacheType;
@@ -77,9 +78,23 @@ public class SwapMoveSelectorFactory<Solution_>
         if (onlyEntityDescriptor != null) {
             List<GenuineVariableDescriptor<Solution_>> variableDescriptorList =
                     onlyEntityDescriptor.getGenuineVariableDescriptorList();
+            if (config.getVariableNameIncludeList() == null
+                    && variableDescriptorList.size() > 1
+                    && onlyEntityDescriptor.hasAnyGenuineListVariables()) {
+                SwapMoveSelectorConfig childMoveSelectorConfig = config.copyConfig();
+                childMoveSelectorConfig.setVariableNameIncludeList(variableDescriptorList
+                        .stream()
+                        .filter(variableDescriptor -> !variableDescriptor.isListVariable())
+                        .map(GenuineVariableDescriptor::getVariableName)
+                        .collect(Collectors.toList()));
+                return childMoveSelectorConfig;
+            }
             // If there is a single list variable, unfold to list swap move selector config.
             if (variableDescriptorList.size() == 1 && variableDescriptorList.get(0).isListVariable()) {
                 return buildListSwapMoveSelectorConfig(variableDescriptorList.get(0), true);
+            }
+            if (config.getVariableNameIncludeList() != null) {
+                return null;
             }
             // Otherwise, make sure there is no list variable, because SwapMove is not supposed to swap list variables.
             failIfHasAnyGenuineListVariables(onlyEntityDescriptor);
@@ -88,15 +103,19 @@ public class SwapMoveSelectorFactory<Solution_>
         }
         Collection<EntityDescriptor<Solution_>> entityDescriptors =
                 configPolicy.getSolutionDescriptor().getGenuineEntityDescriptors();
-        return buildUnfoldedMoveSelectorConfig(entityDescriptors);
+        return buildUnfoldedMoveSelectorConfig(configPolicy, entityDescriptors);
     }
 
     protected MoveSelectorConfig<?>
-            buildUnfoldedMoveSelectorConfig(Collection<EntityDescriptor<Solution_>> entityDescriptors) {
+            buildUnfoldedMoveSelectorConfig(HeuristicConfigPolicy<Solution_> configPolicy,
+                    Collection<EntityDescriptor<Solution_>> entityDescriptors) {
         List<MoveSelectorConfig> moveSelectorConfigList = new ArrayList<>(entityDescriptors.size());
 
+        EntityDescriptor<Solution_> firstEntityDescriptor = entityDescriptors.iterator().next();
         List<GenuineVariableDescriptor<Solution_>> variableDescriptorList =
-                entityDescriptors.iterator().next().getGenuineVariableDescriptorList();
+                firstEntityDescriptor.hasBothListAndBasicVariables()
+                        ? new ArrayList<>(firstEntityDescriptor.getBasicVariableDescriptorList())
+                        : firstEntityDescriptor.getGenuineVariableDescriptorList();
 
         // Only unfold into list swap move selector for the basic scenario with 1 entity and 1 list variable.
         if (entityDescriptors.size() == 1 && variableDescriptorList.size() == 1
@@ -108,7 +127,13 @@ public class SwapMoveSelectorFactory<Solution_>
         } else {
             // More complex scenarios do not support unfolding into list swap => fail fast if there is any list variable.
             for (EntityDescriptor<Solution_> entityDescriptor : entityDescriptors) {
-                failIfHasAnyGenuineListVariables(entityDescriptor);
+                if (entityDescriptor.hasBothListAndBasicVariables()) {
+                    if (!entityDescriptor.hasAnyBasicVariables()) {
+                        continue;
+                    }
+                } else {
+                    failIfHasAnyGenuineListVariables(entityDescriptor);
+                }
 
                 // No childMoveSelectorConfig.inherit() because of unfoldedMoveSelectorConfig.inheritFolded()
                 SwapMoveSelectorConfig childMoveSelectorConfig = new SwapMoveSelectorConfig();
@@ -126,8 +151,17 @@ public class SwapMoveSelectorFactory<Solution_>
                     childMoveSelectorConfig.setSecondaryEntitySelectorConfig(childSecondaryEntitySelectorConfig);
                 }
                 childMoveSelectorConfig.setVariableNameIncludeList(config.getVariableNameIncludeList());
+                if (entityDescriptor.hasBothListAndBasicVariables()) {
+                    childMoveSelectorConfig.setVariableNameIncludeList(entityDescriptor.getBasicVariableDescriptorList()
+                            .stream()
+                            .map(GenuineVariableDescriptor::getVariableName)
+                            .collect(Collectors.toList()));
+                }
                 moveSelectorConfigList.add(childMoveSelectorConfig);
             }
+        }
+        if (moveSelectorConfigList.isEmpty()) {
+            throw new IllegalStateException("The swap move selector cannot be created when there are no basic variables.");
         }
 
         MoveSelectorConfig<?> unfoldedMoveSelectorConfig;

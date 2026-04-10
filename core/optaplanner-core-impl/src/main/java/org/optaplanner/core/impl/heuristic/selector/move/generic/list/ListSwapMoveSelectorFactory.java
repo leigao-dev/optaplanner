@@ -37,7 +37,14 @@ public class ListSwapMoveSelectorFactory<Solution_>
         ValueSelectorConfig secondaryValueSelectorConfig =
                 Objects.requireNonNullElse(config.getSecondaryValueSelectorConfig(), valueSelectorConfig);
         SelectionOrder selectionOrder = SelectionOrder.fromRandomSelectionBoolean(randomSelection);
-        EntityDescriptor<Solution_> entityDescriptor = getTheOnlyEntityDescriptor(configPolicy.getSolutionDescriptor());
+        EntityDescriptor<Solution_> entityDescriptor =
+                getTheOnlyEntityDescriptorWithListVariable(configPolicy.getSolutionDescriptor());
+        if (valueSelectorConfig.getVariableName() == null) {
+            valueSelectorConfig.setVariableName(entityDescriptor.getListVariableDescriptor().getVariableName());
+        }
+        if (secondaryValueSelectorConfig.getVariableName() == null) {
+            secondaryValueSelectorConfig.setVariableName(entityDescriptor.getListVariableDescriptor().getVariableName());
+        }
         EntityIndependentValueSelector<Solution_> leftValueSelector = buildEntityIndependentValueSelector(configPolicy,
                 entityDescriptor, valueSelectorConfig, minimumCacheType, selectionOrder);
         EntityIndependentValueSelector<Solution_> rightValueSelector = buildEntityIndependentValueSelector(configPolicy,
@@ -78,7 +85,21 @@ public class ListSwapMoveSelectorFactory<Solution_>
 
     @Override
     protected MoveSelectorConfig<?> buildUnfoldedMoveSelectorConfig(HeuristicConfigPolicy<Solution_> configPolicy) {
-        EntityDescriptor<Solution_> entityDescriptor = getTheOnlyEntityDescriptor(configPolicy.getSolutionDescriptor());
+        List<EntityDescriptor<Solution_>> entityDescriptorList =
+                configPolicy.getSolutionDescriptor().getGenuineEntityDescriptors()
+                        .stream()
+                        .filter(EntityDescriptor::hasAnyListVariables)
+                        .collect(Collectors.toList());
+        if (entityDescriptorList.isEmpty()) {
+            throw new IllegalArgumentException("The listSwapMoveSelector (" + config
+                    + ") cannot unfold because there are no planning list variables.");
+        }
+        if (entityDescriptorList.size() > 1) {
+            throw new IllegalArgumentException("The listSwapMoveSelector (" + config
+                    + ") cannot unfold when there are multiple entities (" + entityDescriptorList + ")."
+                    + " Please use one listSwapMoveSelector per each planning list variable.");
+        }
+        EntityDescriptor<Solution_> entityDescriptor = entityDescriptorList.iterator().next();
         GenuineVariableDescriptor<Solution_> onlyVariableDescriptor = config.getValueSelectorConfig() == null ? null
                 : ValueSelectorFactory.<Solution_> create(config.getValueSelectorConfig())
                         .extractVariableDescriptor(configPolicy, entityDescriptor);

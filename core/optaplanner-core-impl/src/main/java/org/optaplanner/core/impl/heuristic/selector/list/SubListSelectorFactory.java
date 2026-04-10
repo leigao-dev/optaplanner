@@ -179,6 +179,10 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
             SelectionCacheType minimumCacheType, SelectionOrder inheritedSelectionOrder) {
         ValueSelectorConfig valueSelectorConfig =
                 Objects.requireNonNullElseGet(config.getValueSelectorConfig(), ValueSelectorConfig::new);
+        if (configPolicy.getSolutionDescriptor().hasBothBasicAndListVariables()
+                && valueSelectorConfig.getVariableName() == null) {
+            valueSelectorConfig.setVariableName(entityDescriptor.getListVariableDescriptor().getVariableName());
+        }
         ValueSelector<Solution_> valueSelector = ValueSelectorFactory
                 .<Solution_> create(valueSelectorConfig)
                 .buildValueSelector(configPolicy, entityDescriptor, minimumCacheType, inheritedSelectionOrder);

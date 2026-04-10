@@ -1,6 +1,5 @@
 package org.optaplanner.core.impl.constructionheuristic;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ThreadFactory;
@@ -118,20 +117,26 @@ public class DefaultConstructionHeuristicPhaseFactory<Solution_>
 
     private Optional<ListVariableDescriptor<?>> findValidListVariableDescriptor(
             SolutionDescriptor<Solution_> solutionDescriptor) {
-        List<ListVariableDescriptor<Solution_>> listVariableDescriptors = solutionDescriptor.getListVariableDescriptors();
-        if (listVariableDescriptors.isEmpty()) {
+        ListVariableDescriptor<Solution_> listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
+        if (listVariableDescriptor == null) {
             return Optional.empty();
         }
-        if (listVariableDescriptors.size() > 1) {
+        if (solutionDescriptor.getListVariableDescriptors().size() > 1) {
             throw new IllegalArgumentException("Construction Heuristic phase does not support multiple list variables ("
-                    + listVariableDescriptors + ").");
+                    + solutionDescriptor.getListVariableDescriptors() + ").");
+        }
+        if (listVariableDescriptor.getEntityDescriptor().hasAnyBasicVariables()) {
+            throw new IllegalArgumentException("The entity ("
+                    + listVariableDescriptor.getEntityDescriptor().getEntityClass().getCanonicalName()
+                    + ") has both basic and list variables and cannot be deduced automatically. "
+                    + "Customize the phase configuration and add separate construction heuristic phases for each variable.");
         }
 
         failIfConfigured(phaseConfig.getConstructionHeuristicType(), "constructionHeuristicType");
         failIfConfigured(phaseConfig.getEntityPlacerConfig(), "entityPlacerConfig");
         failIfConfigured(phaseConfig.getMoveSelectorConfigList(), "moveSelectorConfigList");
 
-        return Optional.of(listVariableDescriptors.get(0));
+        return Optional.of(listVariableDescriptor);
     }
 
     private static void failIfConfigured(Object configValue, String configName) {
@@ -156,6 +161,7 @@ public class DefaultConstructionHeuristicPhaseFactory<Solution_>
         }
         // Prepare replaying ValueSelector config.
         ValueSelectorConfig mimicReplayingValueSelectorConfig = new ValueSelectorConfig()
+                .withVariableName(variableDescriptor.getVariableName())
                 .withMimicSelectorRef(mimicSelectorId);
 
         // ListChangeMoveSelector uses the replaying ValueSelector.
@@ -165,6 +171,7 @@ public class DefaultConstructionHeuristicPhaseFactory<Solution_>
         // Finally, QueuedValuePlacer uses the recording ValueSelector and a ListChangeMoveSelector.
         // The ListChangeMoveSelector's replaying ValueSelector mimics the QueuedValuePlacer's recording ValueSelector.
         return new QueuedValuePlacerConfig()
+                .withEntityClass(variableDescriptor.getEntityDescriptor().getEntityClass())
                 .withValueSelectorConfig(mimicRecordingValueSelectorConfig)
                 .withMoveSelectorConfig(listChangeMoveSelectorConfig);
     }

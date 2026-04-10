@@ -112,6 +112,8 @@ public class EntityDescriptor<Solution_> {
     private Map<String, VariableDescriptor<Solution_>> effectiveVariableDescriptorMap;
     // Duplicate of effectiveGenuineVariableDescriptorMap.values() for faster iteration on the hot path.
     private List<GenuineVariableDescriptor<Solution_>> effectiveGenuineVariableDescriptorList;
+    private List<BasicVariableDescriptor<Solution_>> effectiveBasicVariableDescriptorList;
+    private List<ListVariableDescriptor<Solution_>> effectiveListVariableDescriptorList;
 
     // ************************************************************************
     // Constructors and simple getters/setters
@@ -395,6 +397,15 @@ public class EntityDescriptor<Solution_> {
         effectiveVariableDescriptorMap.putAll(effectiveGenuineVariableDescriptorMap);
         effectiveVariableDescriptorMap.putAll(effectiveShadowVariableDescriptorMap);
         effectiveGenuineVariableDescriptorList = new ArrayList<>(effectiveGenuineVariableDescriptorMap.values());
+        effectiveBasicVariableDescriptorList = new ArrayList<>();
+        effectiveListVariableDescriptorList = new ArrayList<>();
+        for (GenuineVariableDescriptor<Solution_> variableDescriptor : effectiveGenuineVariableDescriptorList) {
+            if (variableDescriptor.isListVariable()) {
+                effectiveListVariableDescriptorList.add((ListVariableDescriptor<Solution_>) variableDescriptor);
+            } else {
+                effectiveBasicVariableDescriptorList.add((BasicVariableDescriptor<Solution_>) variableDescriptor);
+            }
+        }
     }
 
     private void createEffectiveMovableEntitySelectionFilter() {
@@ -496,8 +507,31 @@ public class EntityDescriptor<Solution_> {
         return effectiveGenuineVariableDescriptorList.stream().anyMatch(GenuineVariableDescriptor::isListVariable);
     }
 
+    public boolean hasBothListAndBasicVariables() {
+        return hasAnyListVariables() && hasAnyBasicVariables();
+    }
+
+    public boolean hasAnyBasicVariables() {
+        return !effectiveBasicVariableDescriptorList.isEmpty();
+    }
+
+    public boolean hasAnyListVariables() {
+        return !effectiveListVariableDescriptorList.isEmpty();
+    }
+
     public List<GenuineVariableDescriptor<Solution_>> getGenuineVariableDescriptorList() {
         return effectiveGenuineVariableDescriptorList;
+    }
+
+    public List<BasicVariableDescriptor<Solution_>> getBasicVariableDescriptorList() {
+        return effectiveBasicVariableDescriptorList;
+    }
+
+    public ListVariableDescriptor<Solution_> getListVariableDescriptor() {
+        if (effectiveListVariableDescriptorList.isEmpty()) {
+            return null;
+        }
+        return effectiveListVariableDescriptorList.get(0);
     }
 
     public long getGenuineVariableCount() {

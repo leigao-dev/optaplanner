@@ -9,7 +9,6 @@ import org.optaplanner.core.config.heuristic.selector.common.SelectionOrder;
 import org.optaplanner.core.config.heuristic.selector.move.generic.list.kopt.KOptListMoveSelectorConfig;
 import org.optaplanner.core.config.heuristic.selector.value.ValueSelectorConfig;
 import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
-import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.heuristic.HeuristicConfigPolicy;
 import org.optaplanner.core.impl.heuristic.selector.move.AbstractMoveSelectorFactory;
@@ -31,12 +30,28 @@ public final class KOptListMoveSelectorFactory<Solution_>
     @Override
     protected MoveSelector<Solution_> buildBaseMoveSelector(HeuristicConfigPolicy<Solution_> configPolicy,
             SelectionCacheType minimumCacheType, boolean randomSelection) {
+        ListVariableDescriptor<Solution_> listVariableDescriptor =
+                configPolicy.getSolutionDescriptor().getListVariableDescriptor();
+        if (listVariableDescriptor == null) {
+            throw new IllegalArgumentException("The kOptListMoveSelector (" + config
+                    + ") can only be used when the domain model has a list variable."
+                    + " Check your @" + PlanningEntity.class.getSimpleName()
+                    + " and make sure it has a @" + PlanningListVariable.class.getSimpleName() + ".");
+        }
+
         ValueSelectorConfig originSelectorConfig =
                 Objects.requireNonNullElseGet(config.getOriginSelectorConfig(), ValueSelectorConfig::new);
         ValueSelectorConfig valueSelectorConfig =
                 Objects.requireNonNullElseGet(config.getValueSelectorConfig(), ValueSelectorConfig::new);
+        if (originSelectorConfig.getVariableName() == null) {
+            originSelectorConfig.setVariableName(listVariableDescriptor.getVariableName());
+        }
+        if (valueSelectorConfig.getVariableName() == null) {
+            valueSelectorConfig.setVariableName(listVariableDescriptor.getVariableName());
+        }
 
-        EntityDescriptor<Solution_> entityDescriptor = getTheOnlyEntityDescriptor(configPolicy.getSolutionDescriptor());
+        EntityDescriptor<Solution_> entityDescriptor =
+                getTheOnlyEntityDescriptorWithListVariable(configPolicy.getSolutionDescriptor());
 
         EntityIndependentValueSelector<Solution_> originSelector =
                 buildEntityIndependentValueSelector(configPolicy, entityDescriptor, originSelectorConfig, minimumCacheType,
@@ -44,15 +59,6 @@ public final class KOptListMoveSelectorFactory<Solution_>
         EntityIndependentValueSelector<Solution_> valueSelector =
                 buildEntityIndependentValueSelector(configPolicy, entityDescriptor, valueSelectorConfig, minimumCacheType,
                         SelectionOrder.fromRandomSelectionBoolean(randomSelection));
-        // TODO support coexistence of list and basic variables https://issues.redhat.com/browse/PLANNER-2755
-        GenuineVariableDescriptor<Solution_> variableDescriptor = getTheOnlyVariableDescriptor(entityDescriptor);
-        if (!variableDescriptor.isListVariable()) {
-            throw new IllegalArgumentException("The kOptListMoveSelector (" + config
-                    + ") can only be used when the domain model has a list variable."
-                    + " Check your @" + PlanningEntity.class.getSimpleName()
-                    + " and make sure it has a @" + PlanningListVariable.class.getSimpleName() + ".");
-        }
-
         int minimumK = Objects.requireNonNullElse(config.getMinimumK(), DEFAULT_MINIMUM_K);
         if (minimumK < 2) {
             throw new IllegalArgumentException("minimumK (" + minimumK + ") must be at least 2.");
@@ -74,7 +80,7 @@ public final class KOptListMoveSelectorFactory<Solution_>
             total = remainder;
         }
         pickedKDistribution[pickedKDistribution.length - 1] = total;
-        return new KOptListMoveSelector<>(((ListVariableDescriptor<Solution_>) variableDescriptor),
+        return new KOptListMoveSelector<>(listVariableDescriptor,
                 originSelector, valueSelector, minimumK, maximumK, pickedKDistribution);
     }
 

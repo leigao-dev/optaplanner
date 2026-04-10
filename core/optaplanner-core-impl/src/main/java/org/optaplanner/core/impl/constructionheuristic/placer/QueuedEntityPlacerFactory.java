@@ -72,6 +72,9 @@ public class QueuedEntityPlacerFactory<Solution_>
             EntityDescriptor<Solution_> entityDescriptor = entitySelector.getEntityDescriptor();
             List<GenuineVariableDescriptor<Solution_>> variableDescriptorList =
                     entityDescriptor.getGenuineVariableDescriptorList();
+            if (entityDescriptor.hasAnyBasicVariables() && entityDescriptor.hasAnyListVariables()) {
+                variableDescriptorList = new ArrayList<>(entityDescriptor.getBasicVariableDescriptorList());
+            }
             List<MoveSelectorConfig> subMoveSelectorConfigList = new ArrayList<>(variableDescriptorList.size());
             for (GenuineVariableDescriptor<Solution_> variableDescriptor : variableDescriptorList) {
                 subMoveSelectorConfigList

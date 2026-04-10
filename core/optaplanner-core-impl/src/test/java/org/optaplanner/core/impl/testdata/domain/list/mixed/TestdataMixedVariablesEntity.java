@@ -24,9 +24,12 @@ public class TestdataMixedVariablesEntity extends TestdataObject {
     }
 
     @PlanningListVariable(valueRangeProviderRefs = "valueRange")
-    private final List<TestdataValue> valueList;
+    private List<TestdataValue> valueList;
     @PlanningVariable(valueRangeProviderRefs = "valueRange")
     private TestdataValue value;
+
+    public TestdataMixedVariablesEntity() {
+    }
 
     public TestdataMixedVariablesEntity(String code, List<TestdataValue> valueList, TestdataValue value) {
         super(code);

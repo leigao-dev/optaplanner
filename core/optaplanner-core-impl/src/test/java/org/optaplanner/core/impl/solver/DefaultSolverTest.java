@@ -336,7 +336,6 @@ class DefaultSolverTest {
 
         solver.addEventListener(event -> {
             meterRegistry.publish(solver);
-            System.out.println(event.getNewBestScore());
 
             // This event listener is added before the best score event listener
             // so it is one step behind
@@ -771,16 +770,21 @@ class DefaultSolverTest {
         assertThat(score).isNotNull();
 
         // Keep restarting the solver until the solution is initialized.
-        // Each solve processes stepCountLimit steps, assigning that many values.
-        int totalAssigned = 0;
-        for (int expectedUnassigned = valueCount; expectedUnassigned > 0; expectedUnassigned -= stepCountLimit) {
-            softly.assertThat(totalAssigned).isEqualTo(valueCount - expectedUnassigned);
-            totalAssigned += stepCountLimit;
+        for (int initScore = -valueCount; initScore < 0; initScore += stepCountLimit) {
+            int initializedCount = solution.getEntityList().stream()
+                    .map(TestdataListEntity::getValueList)
+                    .mapToInt(List::size)
+                    .sum();
+            softly.assertThat(initializedCount).isLessThan(valueCount);
             solution = solver.solve(solution);
         }
 
-        // Finally, all values are assigned.
-        softly.assertThat(totalAssigned).isGreaterThanOrEqualTo(valueCount);
+        // Finally, the solution is initialized.
+        int initializedCount = solution.getEntityList().stream()
+                .map(TestdataListEntity::getValueList)
+                .mapToInt(List::size)
+                .sum();
+        softly.assertThat(initializedCount).isEqualTo(valueCount);
     }
 
     @Test

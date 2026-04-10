@@ -7,6 +7,7 @@ import org.optaplanner.core.config.heuristic.selector.common.SelectionCacheType;
 import org.optaplanner.core.config.heuristic.selector.common.SelectionOrder;
 import org.optaplanner.core.config.heuristic.selector.common.nearby.NearbySelectionConfig;
 import org.optaplanner.core.config.heuristic.selector.list.DestinationSelectorConfig;
+import org.optaplanner.core.config.heuristic.selector.value.ValueSelectorConfig;
 import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
 import org.optaplanner.core.impl.heuristic.HeuristicConfigPolicy;
 import org.optaplanner.core.impl.heuristic.selector.AbstractSelectorFactory;
@@ -64,6 +65,13 @@ public final class DestinationSelectorFactory<Solution_> extends AbstractSelecto
     private EntityIndependentValueSelector<Solution_> buildEntityIndependentValueSelector(
             HeuristicConfigPolicy<Solution_> configPolicy, EntityDescriptor<Solution_> entityDescriptor,
             SelectionCacheType minimumCacheType, SelectionOrder inheritedSelectionOrder) {
+        if (config.getValueSelectorConfig() == null) {
+            config.setValueSelectorConfig(new ValueSelectorConfig());
+        }
+        if (configPolicy.getSolutionDescriptor().hasBothBasicAndListVariables()
+                && config.getValueSelectorConfig().getVariableName() == null) {
+            config.getValueSelectorConfig().setVariableName(entityDescriptor.getListVariableDescriptor().getVariableName());
+        }
         ValueSelector<Solution_> valueSelector = ValueSelectorFactory
                 .<Solution_> create(Objects.requireNonNull(config.getValueSelectorConfig()))
                 .buildValueSelector(configPolicy, entityDescriptor, minimumCacheType, inheritedSelectionOrder,

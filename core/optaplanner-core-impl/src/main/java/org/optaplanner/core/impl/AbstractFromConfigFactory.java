@@ -70,6 +70,34 @@ public abstract class AbstractFromConfigFactory<Solution_, Config_ extends Abstr
         return entityDescriptors.iterator().next();
     }
 
+    protected EntityDescriptor<Solution_> getTheOnlyEntityDescriptorWithBasicVariables(
+            SolutionDescriptor<Solution_> solutionDescriptor) {
+        List<EntityDescriptor<Solution_>> entityDescriptors = solutionDescriptor.getGenuineEntityDescriptors().stream()
+                .filter(EntityDescriptor::hasAnyBasicVariables)
+                .collect(Collectors.toList());
+        if (entityDescriptors.size() != 1) {
+            throw new IllegalArgumentException("The config (" + config
+                    + ") has no entityClass configured and because there are multiple in the entityClassSet ("
+                    + solutionDescriptor.getEntityClassSet()
+                    + ") defining basic variables, it cannot be deduced automatically.");
+        }
+        return entityDescriptors.iterator().next();
+    }
+
+    protected EntityDescriptor<Solution_> getTheOnlyEntityDescriptorWithListVariable(
+            SolutionDescriptor<Solution_> solutionDescriptor) {
+        List<EntityDescriptor<Solution_>> entityDescriptors = solutionDescriptor.getGenuineEntityDescriptors().stream()
+                .filter(EntityDescriptor::hasAnyListVariables)
+                .collect(Collectors.toList());
+        if (entityDescriptors.size() != 1) {
+            throw new IllegalArgumentException("The config (" + config
+                    + ") has no entityClass configured and because there are multiple in the entityClassSet ("
+                    + solutionDescriptor.getEntityClassSet()
+                    + ") defining list variables, it cannot be deduced automatically.");
+        }
+        return entityDescriptors.iterator().next();
+    }
+
     protected GenuineVariableDescriptor<Solution_> deduceGenuineVariableDescriptor(EntityDescriptor<Solution_> entityDescriptor,
             String variableName) {
         return variableName == null

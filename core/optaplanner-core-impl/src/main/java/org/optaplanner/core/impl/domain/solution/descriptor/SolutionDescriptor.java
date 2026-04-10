@@ -58,6 +58,7 @@ import org.optaplanner.core.impl.domain.policy.DescriptorPolicy;
 import org.optaplanner.core.impl.domain.score.descriptor.ScoreDescriptor;
 import org.optaplanner.core.impl.domain.solution.cloner.FieldAccessingSolutionCloner;
 import org.optaplanner.core.impl.domain.solution.cloner.gizmo.GizmoSolutionClonerFactory;
+import org.optaplanner.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ShadowVariableDescriptor;
@@ -659,6 +660,32 @@ public class SolutionDescriptor<Solution_> {
         return listVariableDescriptors;
     }
 
+    public ListVariableDescriptor<Solution_> getListVariableDescriptor() {
+        if (listVariableDescriptors.isEmpty()) {
+            return null;
+        }
+        return listVariableDescriptors.get(0);
+    }
+
+    public List<BasicVariableDescriptor<Solution_>> getBasicVariableDescriptorList() {
+        return getEntityDescriptors().stream()
+                .flatMap(entityDescriptor -> entityDescriptor.getBasicVariableDescriptorList().stream())
+                .distinct()
+                .collect(Collectors.toList());
+    }
+
+    public boolean hasBasicVariable() {
+        return !getBasicVariableDescriptorList().isEmpty();
+    }
+
+    public boolean hasListVariable() {
+        return getListVariableDescriptor() != null;
+    }
+
+    public boolean hasBothBasicAndListVariables() {
+        return hasBasicVariable() && hasListVariable();
+    }
+
     public SolutionCloner<Solution_> getSolutionCloner() {
         return solutionCloner;
     }
@@ -1042,7 +1069,7 @@ public class SolutionDescriptor<Solution_> {
     private int countUnassignedValues(Solution_ solution, ListVariableDescriptor<Solution_> variableDescriptor) {
         long totalValueCount = variableDescriptor.getValueCount(solution, null);
         MutableInt assignedValuesCount = new MutableInt();
-        visitAllEntities(solution,
+        variableDescriptor.getEntityDescriptor().visitAllEntities(solution,
                 entity -> assignedValuesCount.add(variableDescriptor.getListSize(entity)));
         // TODO maybe detect duplicates and elements that are outside the value range
         return Math.toIntExact(totalValueCount - assignedValuesCount.intValue());

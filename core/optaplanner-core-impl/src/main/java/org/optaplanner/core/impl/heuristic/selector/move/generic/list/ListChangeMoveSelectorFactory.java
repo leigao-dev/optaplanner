@@ -81,12 +81,18 @@ public class ListChangeMoveSelectorFactory<Solution_>
         if (onlyEntityDescriptor != null) {
             entityDescriptors = Collections.singletonList(onlyEntityDescriptor);
         } else {
-            entityDescriptors = configPolicy.getSolutionDescriptor().getGenuineEntityDescriptors();
+            entityDescriptors = configPolicy.getSolutionDescriptor().getGenuineEntityDescriptors().stream()
+                    .filter(EntityDescriptor::hasAnyListVariables)
+                    .collect(Collectors.toList());
         }
         if (entityDescriptors.size() > 1) {
             throw new IllegalArgumentException("The listChangeMoveSelector (" + config
                     + ") cannot unfold when there are multiple entities (" + entityDescriptors + ")."
                     + " Please use one listChangeMoveSelector per each planning list variable.");
+        }
+        if (entityDescriptors.isEmpty()) {
+            throw new IllegalArgumentException("The listChangeMoveSelector (" + config
+                    + ") cannot unfold because there are no planning list variables.");
         }
         EntityDescriptor<Solution_> entityDescriptor = entityDescriptors.iterator().next();
 

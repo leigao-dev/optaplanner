@@ -137,26 +137,24 @@ class SwapMoveSelectorFactoryTest {
     }
 
     @Test
-    void mixingBasicAndListVariablesUnsupported() {
+    void mixingBasicAndListVariablesUsesOnlyBasicVariables() {
         SolutionDescriptor<TestdataMixedVariablesSolution> solutionDescriptor =
                 TestdataMixedVariablesSolution.buildSolutionDescriptor();
 
         SwapMoveSelectorConfig moveSelectorConfig = new SwapMoveSelectorConfig();
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> MoveSelectorFactory
-                        .<TestdataMixedVariablesSolution> create(moveSelectorConfig)
+        MoveSelector<TestdataMixedVariablesSolution> moveSelector =
+                MoveSelectorFactory.<TestdataMixedVariablesSolution> create(moveSelectorConfig)
                         .buildMoveSelector(buildHeuristicConfigPolicy(solutionDescriptor), SelectionCacheType.JUST_IN_TIME,
-                                SelectionOrder.RANDOM))
-                .withMessageContaining("variableDescriptorList");
+                                SelectionOrder.RANDOM);
+        assertThat(moveSelector).isInstanceOf(SwapMoveSelector.class);
 
         SwapMoveSelectorConfig moveSelectorConfigWithEntitySelector = new SwapMoveSelectorConfig()
                 .withEntitySelectorConfig(new EntitySelectorConfig(TestdataMixedVariablesEntity.class));
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> MoveSelectorFactory
-                        .<TestdataMixedVariablesSolution> create(moveSelectorConfigWithEntitySelector)
+        MoveSelector<TestdataMixedVariablesSolution> moveSelectorWithEntitySelector =
+                MoveSelectorFactory.<TestdataMixedVariablesSolution> create(moveSelectorConfigWithEntitySelector)
                         .buildMoveSelector(buildHeuristicConfigPolicy(solutionDescriptor), SelectionCacheType.JUST_IN_TIME,
-                                SelectionOrder.RANDOM))
-                .withMessageContaining("variableDescriptorList");
+                                SelectionOrder.RANDOM);
+        assertThat(moveSelectorWithEntitySelector).isInstanceOf(SwapMoveSelector.class);
     }
 
     // ************************************************************************

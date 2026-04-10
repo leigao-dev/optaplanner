@@ -116,7 +116,7 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
 
     protected EntitySelector<Solution_> buildMimicReplaying(HeuristicConfigPolicy<Solution_> configPolicy) {
         final boolean anyConfigurationParameterDefined = Stream
-                .of(config.getId(), config.getEntityClass(), config.getCacheType(), config.getSelectionOrder(),
+                .of(config.getId(), config.getCacheType(), config.getSelectionOrder(),
                         config.getNearbySelectionConfig(), config.getFilterClass(), config.getSorterManner(),
                         config.getSorterComparatorClass(), config.getSorterWeightFactoryClass(), config.getSorterOrder(),
                         config.getSorterClass(), config.getProbabilityWeightFactoryClass(), config.getSelectedCountLimit())
