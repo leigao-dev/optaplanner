@@ -10,8 +10,7 @@ import static org.optaplanner.core.impl.testdata.util.PlannerTestUtils.mockScore
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableDemand;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonListInverseVariableDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.heuristic.selector.entity.EntitySelector;
 import org.optaplanner.core.impl.heuristic.selector.list.ElementDestinationSelector;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
@@ -35,7 +34,6 @@ class RandomListChangeIteratorTest {
         InnerScoreDirector<TestdataListSolution, SimpleScore> scoreDirector =
                 mockScoreDirector(TestdataListSolution.buildSolutionDescriptor());
         ListVariableDescriptor<TestdataListSolution> listVariableDescriptor = getListVariableDescriptor(scoreDirector);
-        // Iterates over values in this given order.
         EntityIndependentValueSelector<TestdataListSolution> sourceValueSelector =
                 mockEntityIndependentValueSelector(listVariableDescriptor, v1, v2, v3);
         EntityIndependentValueSelector<TestdataListSolution> destinationValueSelector =
@@ -43,20 +41,18 @@ class RandomListChangeIteratorTest {
         EntitySelector<TestdataListSolution> entitySelector = mockEntitySelector(b, a, c);
         ElementDestinationSelector<TestdataListSolution> destinationSelector =
                 new ElementDestinationSelector<>(entitySelector, destinationValueSelector, true);
+        ListVariableStateSupply<TestdataListSolution, Object, Object> listVariableStateSupply =
+                scoreDirector.getSupplyManager().demand(listVariableDescriptor.getStateDemand());
         RandomListChangeIterator<TestdataListSolution> randomListChangeIterator = new RandomListChangeIterator<>(
-                scoreDirector.getSupplyManager().demand(new SingletonListInverseVariableDemand<>(listVariableDescriptor)),
-                scoreDirector.getSupplyManager().demand(new IndexVariableDemand<>(listVariableDescriptor)),
+                listVariableStateSupply,
                 sourceValueSelector,
                 destinationSelector);
 
-        // <3 => entity selector; >=3 => value selector
         TestRandom random = new TestRandom(3, 0, 1);
         final long destinationRange = entitySelector.getSize() + destinationValueSelector.getSize();
 
         solvingStarted(destinationSelector, scoreDirector, random);
 
-        // The moved values (1, 2, 3) and their source positions are supplied by the mocked value selector.
-        // The test is focused on the destinations (A[2], B[0], A[0]), which reflect the numbers supplied by the test random.
         assertCodesOfIterator(randomListChangeIterator,
                 "1 {A[0]->A[2]}",
                 "2 {A[1]->B[0]}",

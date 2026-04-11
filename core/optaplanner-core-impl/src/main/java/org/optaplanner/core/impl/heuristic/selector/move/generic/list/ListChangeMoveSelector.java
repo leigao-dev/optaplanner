@@ -4,10 +4,8 @@ import java.util.Iterator;
 import java.util.List;
 
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableDemand;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonListInverseVariableDemand;
+import org.optaplanner.core.impl.domain.variable.list.ElementPosition;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.domain.variable.supply.SupplyManager;
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.SelectionFilter;
@@ -24,10 +22,8 @@ public class ListChangeMoveSelector<Solution_> extends GenericMoveSelector<Solut
     private final DestinationSelector<Solution_> destinationSelector;
     private final boolean randomSelection;
 
-    private SingletonInverseVariableSupply inverseVariableSupply;
-    private IndexVariableSupply indexVariableSupply;
+    private ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply;
 
-    // Effective source value selector: may be wrapped with FilteringValueSelector for pinning
     private ValueSelector<Solution_> effectiveSourceValueSelector;
 
     public ListChangeMoveSelector(
@@ -48,21 +44,16 @@ public class ListChangeMoveSelector<Solution_> extends GenericMoveSelector<Solut
         ListVariableDescriptor<Solution_> listVariableDescriptor =
                 (ListVariableDescriptor<Solution_>) sourceValueSelector.getVariableDescriptor();
         SupplyManager supplyManager = solverScope.getScoreDirector().getSupplyManager();
-        inverseVariableSupply = supplyManager.demand(new SingletonListInverseVariableDemand<>(listVariableDescriptor));
-        indexVariableSupply = supplyManager.demand(new IndexVariableDemand<>(listVariableDescriptor));
+        listVariableStateSupply = supplyManager.demand(listVariableDescriptor.getStateDemand());
 
-        // Wrap source value selector with pinning filter if pinning is supported
         if (listVariableDescriptor.supportsPinning()) {
             SelectionFilter<Solution_, Object> pinningFilter = (sd, value) -> {
-                Object entity = inverseVariableSupply.getInverseSingleton(value);
-                if (entity == null) {
-                    return true; // Unassigned values are always movable
+                ElementPosition position = listVariableStateSupply.getElementPosition(value);
+                if (position instanceof ElementPosition.UnassignedElement) {
+                    return true;
                 }
-                Integer index = indexVariableSupply.getIndex(value);
-                if (index == null) {
-                    return true; // Unassigned values are always movable
-                }
-                return !listVariableDescriptor.isElementPinned(sd, entity, index);
+                ElementPosition.PositionInList pos = (ElementPosition.PositionInList) position;
+                return !listVariableDescriptor.isElementPinned(sd, pos.entity(), pos.index());
             };
             effectiveSourceValueSelector = FilteringValueSelector.create(sourceValueSelector,
                     List.of(pinningFilter));
@@ -79,14 +70,12 @@ public class ListChangeMoveSelector<Solution_> extends GenericMoveSelector<Solut
                 (EntityIndependentValueSelector<Solution_>) effectiveSourceValueSelector;
         if (randomSelection) {
             return new RandomListChangeIterator<>(
-                    inverseVariableSupply,
-                    indexVariableSupply,
+                    listVariableStateSupply,
                     effectiveSource,
                     destinationSelector);
         } else {
             return new OriginalListChangeIterator<>(
-                    inverseVariableSupply,
-                    indexVariableSupply,
+                    listVariableStateSupply,
                     effectiveSource,
                     destinationSelector);
         }
@@ -110,8 +99,7 @@ public class ListChangeMoveSelector<Solution_> extends GenericMoveSelector<Solut
     @Override
     public void solvingEnded(SolverScope<Solution_> solverScope) {
         super.solvingEnded(solverScope);
-        inverseVariableSupply = null;
-        indexVariableSupply = null;
+        listVariableStateSupply = null;
     }
 
     @Override
