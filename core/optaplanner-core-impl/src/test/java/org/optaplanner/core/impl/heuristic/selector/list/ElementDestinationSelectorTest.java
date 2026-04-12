@@ -480,9 +480,10 @@ class ElementDestinationSelectorTest {
                 "A[1]");
     }
 
-    // Disabled: requires ValueRangeManager architecture for entity-provided value ranges.
-    // FilteringEntityByValueSelector.phaseStarted() calls extractEntities() through the raw
-    // descriptor chain, which is incompatible with the mock setup without ValueRangeManager.
+    // Disabled: FilteringEntityByValueSelector.phaseStarted() calls
+    // childEntitySelector.getEntityDescriptor().extractEntities(workingSolution)
+    // which uses the raw descriptor chain (LambdaBeanPropertyMemberAccessor)
+    // on the mock score director setup — incompatible without full ValueRangeManager wiring.
     @Disabled
     @Test
     void originalWithEntityValueRange() {
