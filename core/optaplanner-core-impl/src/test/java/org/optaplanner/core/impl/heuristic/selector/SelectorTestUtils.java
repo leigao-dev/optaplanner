@@ -243,9 +243,9 @@ public class SelectorTestUtils {
 
     public static <Solution_, Score_ extends Score<Score_>> SolverScope<Solution_> solvingStarted(
             PhaseLifecycleListener<Solution_> listener, InnerScoreDirector<Solution_, Score_> scoreDirector, Random random) {
-        SolverScope<Solution_> solverScope = mock(SolverScope.class);
-        when(solverScope.<Score_> getScoreDirector()).thenReturn(scoreDirector);
-        when(solverScope.getWorkingRandom()).thenReturn(random);
+        SolverScope<Solution_> solverScope = new SolverScope<>();
+        solverScope.setScoreDirector(scoreDirector);
+        solverScope.setWorkingRandom(random);
         listener.solvingStarted(solverScope);
         return solverScope;
     }
@@ -255,6 +255,7 @@ public class SelectorTestUtils {
         AbstractPhaseScope<Solution_> phaseScope = mock(AbstractPhaseScope.class);
         when(phaseScope.getSolverScope()).thenReturn(solverScope);
         when(phaseScope.getScoreDirector()).thenAnswer(s -> solverScope.getScoreDirector());
+        when(phaseScope.getWorkingSolution()).thenAnswer(s -> solverScope.getWorkingSolution());
         listener.phaseStarted(phaseScope);
         return phaseScope;
     }

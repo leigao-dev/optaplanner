@@ -228,6 +228,11 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
     /**
      * @return never null
      */
+    ValueRangeManager<Solution_> getValueRangeManager();
+
+    /**
+     * @return never null
+     */
     ScoreDefinition<Score_> getScoreDefinition();
 
     /**

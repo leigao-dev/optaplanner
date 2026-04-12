@@ -7,6 +7,7 @@ import org.optaplanner.core.api.domain.valuerange.CountableValueRange;
 import org.optaplanner.core.api.domain.valuerange.ValueRange;
 import org.optaplanner.core.config.heuristic.selector.common.SelectionCacheType;
 import org.optaplanner.core.config.heuristic.selector.common.SelectionOrder;
+import org.optaplanner.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.EntityIndependentValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import org.optaplanner.core.impl.heuristic.selector.AbstractDemandEnabledSelector;
@@ -61,7 +62,8 @@ public final class FromSolutionPropertyValueSelector<Solution_>
     public void phaseStarted(AbstractPhaseScope<Solution_> phaseScope) {
         super.phaseStarted(phaseScope);
         InnerScoreDirector<Solution_, ?> scoreDirector = phaseScope.getScoreDirector();
-        cachedValueRange = (ValueRange<Object>) valueRangeDescriptor.extractValueRange(scoreDirector.getWorkingSolution());
+        cachedValueRange = (ValueRange<Object>) scoreDirector.getValueRangeManager()
+                .getFromSolution((AbstractValueRangeDescriptor<Solution_>) valueRangeDescriptor);
         if (valueRangeMightContainEntity) {
             cachedEntityListRevision = scoreDirector.getWorkingEntityListRevision();
             cachedEntityListIsDirty = false;
@@ -77,8 +79,8 @@ public final class FromSolutionPropertyValueSelector<Solution_>
                 if (minimumCacheType.compareTo(SelectionCacheType.STEP) > 0) {
                     cachedEntityListIsDirty = true;
                 } else {
-                    cachedValueRange = (ValueRange<Object>) valueRangeDescriptor
-                            .extractValueRange(scoreDirector.getWorkingSolution());
+                    cachedValueRange = (ValueRange<Object>) scoreDirector.getValueRangeManager()
+                            .getFromSolution((AbstractValueRangeDescriptor<Solution_>) valueRangeDescriptor);
                     cachedEntityListRevision = scoreDirector.getWorkingEntityListRevision();
                 }
             }

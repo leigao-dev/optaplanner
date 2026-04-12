@@ -4,12 +4,13 @@ import java.util.Iterator;
 import java.util.Objects;
 
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
-import org.optaplanner.core.api.domain.valuerange.CountableValueRange;
 import org.optaplanner.core.api.domain.valuerange.ValueRange;
+import org.optaplanner.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.ValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import org.optaplanner.core.impl.heuristic.selector.AbstractDemandEnabledSelector;
 import org.optaplanner.core.impl.phase.scope.AbstractPhaseScope;
+import org.optaplanner.core.impl.score.director.ValueRangeManager;
 
 /**
  * This is the common {@link ValueSelector} implementation.
@@ -24,6 +25,7 @@ public final class FromEntityPropertyValueSelector<Solution_>
     private final boolean randomSelection;
 
     private Solution_ workingSolution;
+    private ValueRangeManager<Solution_> valueRangeManager;
 
     public FromEntityPropertyValueSelector(ValueRangeDescriptor<Solution_> valueRangeDescriptor, boolean randomSelection) {
         this.valueRangeDescriptor = valueRangeDescriptor;
@@ -40,12 +42,14 @@ public final class FromEntityPropertyValueSelector<Solution_>
         super.phaseStarted(phaseScope);
         // type cast in order to avoid SolverLifeCycleListener and all its children needing to be generified
         workingSolution = phaseScope.getWorkingSolution();
+        valueRangeManager = phaseScope.getScoreDirector().getValueRangeManager();
     }
 
     @Override
     public void phaseEnded(AbstractPhaseScope<Solution_> phaseScope) {
         super.phaseEnded(phaseScope);
         workingSolution = null;
+        valueRangeManager = null;
     }
 
     // ************************************************************************
@@ -64,15 +68,17 @@ public final class FromEntityPropertyValueSelector<Solution_>
 
     @Override
     public long getSize(Object entity) {
-        ValueRange<?> valueRange = valueRangeDescriptor.extractValueRange(workingSolution, entity);
-        return ((CountableValueRange<?>) valueRange).getSize();
+        ValueRange<?> valueRange = valueRangeManager.getFromEntity(
+                (AbstractValueRangeDescriptor<Solution_>) valueRangeDescriptor, entity);
+        return valueRange.getSize();
     }
 
     @Override
     public Iterator<Object> iterator(Object entity) {
-        ValueRange<Object> valueRange = (ValueRange<Object>) valueRangeDescriptor.extractValueRange(workingSolution, entity);
+        ValueRange<Object> valueRange = (ValueRange<Object>) valueRangeManager.getFromEntity(
+                (AbstractValueRangeDescriptor<Solution_>) valueRangeDescriptor, entity);
         if (!randomSelection) {
-            return ((CountableValueRange<Object>) valueRange).createOriginalIterator();
+            return valueRange.createOriginalIterator();
         } else {
             return valueRange.createRandomIterator(workingRandom);
         }
@@ -80,8 +86,9 @@ public final class FromEntityPropertyValueSelector<Solution_>
 
     @Override
     public Iterator<Object> endingIterator(Object entity) {
-        ValueRange<Object> valueRange = (ValueRange<Object>) valueRangeDescriptor.extractValueRange(workingSolution, entity);
-        return ((CountableValueRange<Object>) valueRange).createOriginalIterator();
+        ValueRange<Object> valueRange = (ValueRange<Object>) valueRangeManager.getFromEntity(
+                (AbstractValueRangeDescriptor<Solution_>) valueRangeDescriptor, entity);
+        return valueRange.createOriginalIterator();
     }
 
     @Override

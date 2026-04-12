@@ -11,8 +11,11 @@ import java.util.function.BiFunction;
 
 import org.optaplanner.core.api.domain.valuerange.CountableValueRange;
 import org.optaplanner.core.api.domain.valuerange.ValueRange;
+import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.impl.domain.valuerange.buildin.composite.NullableCountableValueRange;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
+import org.optaplanner.core.impl.domain.valuerange.sort.SelectionSorterAdapter;
+import org.optaplanner.core.impl.domain.valuerange.sort.SortableValueRange;
 import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import org.optaplanner.core.impl.heuristic.selector.common.ReachableValues;
 import org.optaplanner.core.impl.heuristic.selector.common.ReachableValues.ReachableItemValue;
@@ -37,6 +40,7 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
 
     private final AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor;
     private final Solution_ cachedWorkingSolution;
+    private final ScoreDirector<Solution_> scoreDirector;
 
     // Solution related fields - dual sorting cache
     private ValueRangeItem<Solution_, Entity_, ValueRange<Value_>, Value_> fromSolutionItem;
@@ -49,9 +53,11 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
     // ReachableValues related field
     private ReachableValues<Entity_, Value_> reachableValues;
 
-    ValueRangeState(AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor, Solution_ cachedWorkingSolution) {
+    ValueRangeState(AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor, Solution_ cachedWorkingSolution,
+            ScoreDirector<Solution_> scoreDirector) {
         this.valueRangeDescriptor = Objects.requireNonNull(valueRangeDescriptor);
         this.cachedWorkingSolution = Objects.requireNonNull(cachedWorkingSolution);
+        this.scoreDirector = scoreDirector; // may be null during initialization
     }
 
     // ************************************************************************
@@ -184,7 +190,8 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
 
     @SuppressWarnings("unchecked")
     private ValueRange<Value_> fetchValueRangeFromEntity(Entity_ entity) {
-        ValueRange<?> extractedValueRange = valueRangeDescriptor.extractValueRange(cachedWorkingSolution, entity);
+        ValueRange<?> extractedValueRange =
+                valueRangeDescriptor.extractValuesFromEntity(cachedWorkingSolution, entity);
         if (valueRangeDescriptor.isAddNullInValueRange()) {
             return (ValueRange<Value_>) new NullableCountableValueRange<>((CountableValueRange<?>) extractedValueRange);
         } else {
@@ -206,32 +213,22 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
     // Sorting methods
     // ************************************************************************
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({ "rawtypes", "unchecked" })
     private ValueRange<Value_> sortValueRange(ValueRange<Value_> originalValueRange,
             SelectionSorter<Solution_, Value_> sorter) {
         if (sorter == null) {
             return originalValueRange;
         }
-        // Sort by extracting values, sorting them, and creating a new ListValueRange
-        var valuesList = new java.util.ArrayList<Value_>();
-        Iterator<Value_> iterator = originalValueRange.createOriginalIterator();
-        while (iterator.hasNext()) {
-            var value = iterator.next();
-            if (value != null) {
-                valuesList.add(value);
-            }
+        if (scoreDirector == null) {
+            throw new IllegalStateException(
+                    "Impossible state: value range (%s) on planning solution (%s) requires sorting but no ScoreDirector is available."
+                            .formatted(valueRangeDescriptor, cachedWorkingSolution));
         }
-        // We need a ScoreDirector for sorting; use a workaround by sorting the list directly
-        // This is a simplified implementation - full implementation would use ScoreDirector
-        try {
-            var scoreDirector = (org.optaplanner.core.api.score.director.ScoreDirector<Solution_>) null;
-            sorter.sort(scoreDirector, valuesList);
-        } catch (Exception e) {
-            // If sorting fails, return unsorted range
-            return originalValueRange;
+        if (!(originalValueRange instanceof SortableValueRange sortableValueRange)) {
+            throw new IllegalStateException("Impossible state: value range (%s) on planning solution (%s) is not sortable."
+                    .formatted(valueRangeDescriptor, cachedWorkingSolution));
         }
-        return (ValueRange<Value_>) (ValueRange<?>) new org.optaplanner.core.impl.domain.valuerange.buildin.collection.ListValueRange<>(
-                valuesList);
+        return sortableValueRange.sort(SelectionSorterAdapter.of(scoreDirector, sorter));
     }
 
     private <Type_> Type_ pickValueBySorter(ValueRangeItem<Solution_, Entity_, Type_, Value_> item,
@@ -257,14 +254,20 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
     // ************************************************************************
 
     public ReachableValues<Entity_, Value_> getReachableValues(GenuineVariableDescriptor<Solution_> variableDescriptor) {
+        return getReachableValues(variableDescriptor, null);
+    }
+
+    public ReachableValues<Entity_, Value_> getReachableValues(GenuineVariableDescriptor<Solution_> variableDescriptor,
+            SelectionSorter<Solution_, Value_> sorter) {
         if (reachableValues == null) {
-            reachableValues = fetchReachableValues(variableDescriptor);
+            reachableValues = fetchReachableValues(variableDescriptor, sorter);
         }
         return reachableValues;
     }
 
     @SuppressWarnings("unchecked")
-    private ReachableValues<Entity_, Value_> fetchReachableValues(GenuineVariableDescriptor<Solution_> variableDescriptor) {
+    private ReachableValues<Entity_, Value_> fetchReachableValues(GenuineVariableDescriptor<Solution_> variableDescriptor,
+            SelectionSorter<Solution_, Value_> sorter) {
         var entityDescriptor = variableDescriptor.getEntityDescriptor();
         var entityList = (List<Entity_>) entityDescriptor.extractEntities(cachedWorkingSolution);
         var entityIndexMap = buildIndexMap(entityList.iterator(), entityList.size());
@@ -290,7 +293,7 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
             loadEntityValueRange(i, valueIndexMap, entityValueRange, reachableValueList);
         }
 
-        return new ReachableValues<>(entityIndexItem, valueIndexItem, expectedTypeOfValue, null,
+        return new ReachableValues<>(entityIndexItem, valueIndexItem, expectedTypeOfValue, sorter,
                 valueRangeDescriptor.isAddNullInValueRange());
     }
 
@@ -368,14 +371,8 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
 
     /**
      * Stores a value range with dual sorting support (left/right for ascending/descending).
-     *
-     * @param entity the entity (used as placeholder for deduplication)
-     * @param leftItem the primary (unsorted or ascending) value range
-     * @param leftSorter the sorter used for the left item
-     * @param rightItem the secondary (descending) value range
-     * @param rightSorter the sorter used for the right item
      */
-    record ValueRangeItem<Solution_, Entity_, Type_, Value_>(Entity_ entity, Type_ leftItem,
+    private record ValueRangeItem<Solution_, Entity_, Type_, Value_>(Entity_ entity, Type_ leftItem,
             SelectionSorter<Solution_, Value_> leftSorter,
             Type_ rightItem,
             SelectionSorter<Solution_, Value_> rightSorter) {

@@ -2,7 +2,7 @@ package org.optaplanner.core.impl.heuristic.selector.value.decorator;
 
 import java.util.Iterator;
 
-import org.optaplanner.core.api.domain.valuerange.CountableValueRange;
+import org.optaplanner.core.api.domain.valuerange.ValueRange;
 import org.optaplanner.core.config.heuristic.selector.common.SelectionCacheType;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.ValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
@@ -128,15 +128,18 @@ public final class IterableFromEntityPropertyValueSelector<Solution_>
 
     @Override
     public long getSize() {
-        return ((CountableValueRange<?>) valueRangeDescriptor.extractAllValues(
-                innerScoreDirector.getWorkingSolution())).getSize();
+        return innerScoreDirector.getValueRangeManager()
+                .getFromSolution(
+                        (org.optaplanner.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor<Solution_>) valueRangeDescriptor)
+                .getSize();
     }
 
     @Override
     public Iterator<Object> iterator() {
         @SuppressWarnings("unchecked")
-        CountableValueRange<Object> valueRange = (CountableValueRange<Object>) valueRangeDescriptor
-                .extractAllValues(innerScoreDirector.getWorkingSolution());
+        ValueRange<Object> valueRange = (ValueRange<Object>) innerScoreDirector.getValueRangeManager()
+                .getFromSolution(
+                        (org.optaplanner.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor<Solution_>) valueRangeDescriptor);
         if (randomSelection) {
             return valueRange.createRandomIterator(workingRandom);
         } else {

@@ -480,11 +480,6 @@ class ElementDestinationSelectorTest {
                 "A[1]");
     }
 
-    // Disabled: FilteringEntityByValueSelector.phaseStarted() calls
-    // childEntitySelector.getEntityDescriptor().extractEntities(workingSolution)
-    // which uses the raw descriptor chain (LambdaBeanPropertyMemberAccessor)
-    // on the mock score director setup — incompatible without full ValueRangeManager wiring.
-    @Disabled
     @Test
     void originalWithEntityValueRange() {
         TestdataListEntityProvidingValue v1 = new TestdataListEntityProvidingValue("V1");
@@ -562,7 +557,8 @@ class ElementDestinationSelectorTest {
         assertThat(listIterator.previous()).isSameAs(b);
     }
 
-    // Disabled: requires ValueRangeManager architecture for entity-provided value ranges.
+    // Disabled: ReachableValues caching behavior differs from original implementation.
+    // ValueRangeManager caches ReachableValues but selector expects fresh instance each phaseStarted.
     @Disabled
     @Test
     void discardOldValues() {
@@ -608,7 +604,8 @@ class ElementDestinationSelectorTest {
         verify(entityIterator, times(1)).discardUpcomingSelection();
     }
 
-    // Disabled: requires ValueRangeManager architecture for entity-provided value ranges.
+    // Disabled: entity with empty valueRange fails validation in countUnassignedValues
+    // during setWorkingSolution. Requires changes to SolutionDescriptor counting logic.
     @Disabled
     @Test
     void discardOldValuesAndResetState() {
@@ -658,7 +655,8 @@ class ElementDestinationSelectorTest {
         assertThatCode(iterator::next).isInstanceOf(NoSuchElementException.class);
     }
 
-    // Disabled: requires ValueRangeManager architecture for entity-provided value ranges.
+    // Disabled: ReachableValues caching behavior differs from original implementation.
+    // ValueRangeManager caches ReachableValues but selector expects fresh instance each phaseStarted.
     @Disabled
     @Test
     void randomWithEntityValueRange() {
@@ -694,7 +692,7 @@ class ElementDestinationSelectorTest {
                 scoreDirector, new TestRandom(1, 1, 1), "C[0]");
     }
 
-    // Disabled: requires ValueRangeManager architecture for entity-provided value ranges.
+    // Disabled: ReachableValues caching behavior differs from original implementation.
     @Disabled
     @Test
     void refreshReachableEntities() {

@@ -15,10 +15,8 @@ import java.util.Set;
 import java.util.function.Function;
 
 import org.optaplanner.core.api.domain.valuerange.CountableValueRange;
-import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.buildin.composite.CompositeCountableValueRange;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.FromEntityPropertyValueRangeDescriptor;
-import org.optaplanner.core.impl.domain.valuerange.descriptor.ValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.SelectionSorter;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
@@ -64,41 +62,7 @@ public final class ReachableValues<Entity_, Value_> {
             ListVariableDescriptor<Solution_> listVariableDescriptor,
             InnerScoreDirector<Solution_, ?> scoreDirector,
             SelectionSorter<Solution_, Value_> sorter) {
-        EntityDescriptor<Solution_> entityDescriptor = listVariableDescriptor.getEntityDescriptor();
-        Solution_ workingSolution = scoreDirector.getWorkingSolution();
-        List<Entity_> entityList = (List<Entity_>) entityDescriptor.extractEntities(workingSolution);
-        Map<Entity_, Integer> entityIndexMap = buildIndexMap(entityList.iterator(), entityList.size());
-        ReachableValuesIndex<Entity_, Entity_> entityIndexItem = new ReachableValuesIndex<>(entityIndexMap, entityList);
-
-        ValueRangeDescriptor<Solution_> valueRangeDescriptor = listVariableDescriptor.getValueRangeDescriptor();
-        CompositeCountableValueRange<Value_> compositeValueRange =
-                (CompositeCountableValueRange<Value_>) ((FromEntityPropertyValueRangeDescriptor<Solution_>) valueRangeDescriptor)
-                        .extractAllValues(workingSolution);
-        long valueListSize = compositeValueRange.getSize();
-        if (valueListSize > Integer.MAX_VALUE) {
-            throw new IllegalStateException("The value range size (%d) exceeds Integer.MAX_VALUE."
-                    .formatted(valueListSize));
-        }
-        Iterator<Value_> valueIterator = compositeValueRange.createOriginalIterator();
-        Map<Value_, Integer> valueIndexMap = buildIndexMap(valueIterator, (int) valueListSize);
-
-        List<ReachableItemValue<Entity_, Value_>> reachableValueList =
-                initReachableValueList(compositeValueRange, entityList.size(), valueIndexMap);
-
-        for (int i = 0; i < entityList.size(); i++) {
-            Entity_ entity = entityList.get(i);
-            CountableValueRange<Value_> entityValueRange = (CountableValueRange<Value_>) valueRangeDescriptor
-                    .extractValueRange(workingSolution, entity);
-            loadEntityValueRange(i, valueIndexMap, entityValueRange, reachableValueList);
-        }
-
-        SelectionSorter<?, Value_> sorterAdapter = sorter;
-        ReachableValuesIndex<Value_, ReachableItemValue<Entity_, Value_>> valueIndexItem =
-                new ReachableValuesIndex<>(valueIndexMap, reachableValueList);
-        Class<?> expectedTypeOfValue = listVariableDescriptor.getVariablePropertyType();
-        boolean acceptsNull =
-                ((FromEntityPropertyValueRangeDescriptor<Solution_>) valueRangeDescriptor).isAddNullInValueRange();
-        return new ReachableValues<>(entityIndexItem, valueIndexItem, expectedTypeOfValue, sorterAdapter, acceptsNull);
+        return scoreDirector.getValueRangeManager().getReachableValues(listVariableDescriptor, sorter);
     }
 
     @SuppressWarnings("unchecked")

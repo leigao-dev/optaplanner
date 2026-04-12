@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 
 import org.optaplanner.core.api.domain.valuerange.ValueRange;
 import org.optaplanner.core.api.domain.valuerange.ValueRangeProvider;
+import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.api.solver.change.ProblemChange;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
@@ -42,6 +43,7 @@ public final class ValueRangeManager<Solution_> {
     // Using multiple value range descriptors
     private final ValueRangeState<Solution_, ?, ?>[] multipleValueRangeState;
     private Solution_ cachedWorkingSolution = null;
+    private ScoreDirector<Solution_> scoreDirector;
     private ValueRangeStatistics<Solution_> statistics;
 
     /**
@@ -77,18 +79,30 @@ public final class ValueRangeManager<Solution_> {
         }
     }
 
+    /**
+     * Sets the ScoreDirector for sorting operations.
+     * This must be called before any sorting is performed.
+     *
+     * @param scoreDirector never null
+     */
+    public void setScoreDirector(ScoreDirector<Solution_> scoreDirector) {
+        this.scoreDirector = Objects.requireNonNull(scoreDirector);
+    }
+
     private <Entity_, Value_> ValueRangeState<Solution_, Entity_, Value_>
             fromDescriptor(AbstractValueRangeDescriptor<Solution_> descriptor) {
         if (multipleValueRangeState == null) {
             // Null array means there are only one variable range descriptor
             if (singleValueRangeState == null) {
-                singleValueRangeState = new ValueRangeState<>(descriptor, Objects.requireNonNull(cachedWorkingSolution));
+                singleValueRangeState = new ValueRangeState<>(descriptor,
+                        Objects.requireNonNull(cachedWorkingSolution), scoreDirector);
             }
             return (ValueRangeState<Solution_, Entity_, Value_>) singleValueRangeState;
         } else {
             var descriptorState = multipleValueRangeState[descriptor.getOrdinal()];
             if (descriptorState == null) {
-                descriptorState = new ValueRangeState<>(descriptor, Objects.requireNonNull(cachedWorkingSolution));
+                descriptorState = new ValueRangeState<>(descriptor,
+                        Objects.requireNonNull(cachedWorkingSolution), scoreDirector);
                 multipleValueRangeState[descriptor.getOrdinal()] = descriptorState;
             }
             return (ValueRangeState<Solution_, Entity_, Value_>) descriptorState;
@@ -98,8 +112,6 @@ public final class ValueRangeManager<Solution_> {
     /**
      * As defined by {@link #getFromSolution(AbstractValueRangeDescriptor, Object)},
      * but the solution is taken from the cached working solution.
-     * This requires {@link #reset(Object)} to be called before the first call to this method,
-     * and therefore this method will throw an exception if called before the score director is instantiated.
      *
      * @param valueRangeDescriptor never null
      * @return never null
@@ -218,8 +230,21 @@ public final class ValueRangeManager<Solution_> {
      */
     public <Entity_, Value_> ReachableValues<Entity_, Value_>
             getReachableValues(GenuineVariableDescriptor<Solution_> variableDescriptor) {
+        return getReachableValues(variableDescriptor, null);
+    }
+
+    /**
+     * Gets the reachable values for the given variable descriptor with optional sorting.
+     *
+     * @param variableDescriptor never null
+     * @param sorter may be null, the sorter to apply
+     * @return never null
+     */
+    public <Entity_, Value_> ReachableValues<Entity_, Value_>
+            getReachableValues(GenuineVariableDescriptor<Solution_> variableDescriptor,
+                    SelectionSorter<Solution_, Value_> sorter) {
         ValueRangeState<Solution_, Entity_, Value_> descriptor = fromDescriptor(variableDescriptor.getValueRangeDescriptor());
-        return descriptor.getReachableValues(variableDescriptor);
+        return descriptor.getReachableValues(variableDescriptor, sorter);
     }
 
     /**
@@ -246,13 +271,17 @@ public final class ValueRangeManager<Solution_> {
     // Statistics methods
     // ************************************************************************
 
-    private ValueRangeStatistics<Solution_> ensureStatisticsInitialized() {
+    private ValueRangeStatistics<Solution_> ensureStatisticsInitialized(Solution_ solution) {
         if (statistics == null) {
-            statistics = new ValueRangeStatistics<>(this, solutionDescriptor, Objects.requireNonNull(cachedWorkingSolution));
-        } else if (statistics.getSolution() != cachedWorkingSolution) {
-            return new ValueRangeStatistics<>(this, solutionDescriptor, Objects.requireNonNull(cachedWorkingSolution));
+            statistics = new ValueRangeStatistics<>(this, solutionDescriptor, Objects.requireNonNull(solution));
+        } else if (statistics.getSolution() != solution) {
+            return new ValueRangeStatistics<>(this, solutionDescriptor, Objects.requireNonNull(solution));
         }
         return statistics;
+    }
+
+    ValueRangeStatistics<Solution_> getStatistics() {
+        return ensureStatisticsInitialized(Objects.requireNonNull(cachedWorkingSolution));
     }
 
     /**
@@ -281,7 +310,7 @@ public final class ValueRangeManager<Solution_> {
             throw new IllegalStateException(
                     "Impossible state: initialization statistics requested before the working solution is known.");
         }
-        return ensureStatisticsInitialized().computeInitializationStatistics(finisher, true);
+        return ensureStatisticsInitialized(cachedWorkingSolution).computeInitializationStatistics(finisher, true);
     }
 
     /**
@@ -293,7 +322,7 @@ public final class ValueRangeManager<Solution_> {
      */
     public SolutionInitializationStatistics computeInitializationStatistics(Solution_ solution,
             Consumer<Object> finisher) {
-        return ensureStatisticsInitialized().computeInitializationStatistics(finisher, false);
+        return ensureStatisticsInitialized(solution).computeInitializationStatistics(finisher, false);
     }
 
     /**
@@ -302,7 +331,7 @@ public final class ValueRangeManager<Solution_> {
      * @return never null
      */
     public ProblemSizeStatistics getProblemSizeStatistics() {
-        return ensureStatisticsInitialized().getProblemSizeStatistics();
+        return ensureStatisticsInitialized(Objects.requireNonNull(cachedWorkingSolution)).getProblemSizeStatistics();
     }
 
     /**
