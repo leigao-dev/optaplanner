@@ -8,6 +8,7 @@ import java.util.Objects;
 import org.optaplanner.core.api.domain.common.DomainAccessType;
 import org.optaplanner.core.impl.domain.common.ReflectionHelper;
 import org.optaplanner.core.impl.domain.common.accessor.MemberAccessor;
+import org.optaplanner.core.impl.domain.common.accessor.MemberAccessorFactory.MemberAccessorType;
 
 public class GizmoMemberAccessorFactory {
     /**
@@ -25,8 +26,8 @@ public class GizmoMemberAccessorFactory {
         return member.getDeclaringClass().getName() + "$OptaPlanner$MemberAccessor$" + memberType + "$" + memberName;
     }
 
-    public static MemberAccessor buildGizmoMemberAccessor(Member member, Class<? extends Annotation> annotationClass,
-            GizmoClassLoader gizmoClassLoader) {
+    public static MemberAccessor buildGizmoMemberAccessor(Member member, MemberAccessorType memberAccessorType,
+            Class<? extends Annotation> annotationClass, GizmoClassLoader gizmoClassLoader) {
         try {
             // Check if Gizmo on the classpath by verifying we can access one of its classes
             Class.forName("io.quarkus.gizmo.ClassCreator", false,
@@ -37,7 +38,7 @@ public class GizmoMemberAccessorFactory {
                     ") the classpath or modulepath must contain io.quarkus.gizmo:gizmo.\n" +
                     "Maybe add a dependency to io.quarkus.gizmo:gizmo.");
         }
-        return GizmoMemberAccessorImplementor.createAccessorFor(member, annotationClass, gizmoClassLoader);
+        return GizmoMemberAccessorImplementor.createAccessorFor(member, memberAccessorType, annotationClass, gizmoClassLoader);
     }
 
     private GizmoMemberAccessorFactory() {

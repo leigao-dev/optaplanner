@@ -35,7 +35,7 @@ public final class MemberAccessorFactory {
             Class<? extends Annotation> annotationClass, DomainAccessType domainAccessType, ClassLoader classLoader) {
         switch (domainAccessType) {
             case GIZMO:
-                return GizmoMemberAccessorFactory.buildGizmoMemberAccessor(member, annotationClass,
+                return GizmoMemberAccessorFactory.buildGizmoMemberAccessor(member, memberAccessorType, annotationClass,
                         (GizmoClassLoader) Objects.requireNonNull(classLoader));
             case REFLECTION:
                 return buildReflectiveMemberAccessor(member, memberAccessorType, annotationClass);

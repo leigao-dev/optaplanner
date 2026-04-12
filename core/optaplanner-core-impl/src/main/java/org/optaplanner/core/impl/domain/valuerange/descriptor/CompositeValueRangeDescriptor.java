@@ -55,10 +55,11 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
     }
 
     /**
-     * Returns the number of child value range descriptors in this composite.
+     * Returns the number of value range descriptors in this composite, including the composite itself.
+     * Used by {@code EntityDescriptor.getValueRangeCount()} for proper array sizing in {@code ValueRangeManager}.
      */
     public int getValueRangeCount() {
-        return childValueRangeDescriptorList.size();
+        return childValueRangeDescriptorList.size() + 1;
     }
 
     @SuppressWarnings({ "rawtypes", "unchecked" })

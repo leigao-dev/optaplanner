@@ -96,15 +96,17 @@ public final class GizmoMemberAccessorImplementor {
      *         for a member, unless a classloader has been set,
      *         in which case no Gizmo code will be generated.
      */
-    static MemberAccessor createAccessorFor(Member member, Class<? extends Annotation> annotationClass,
-            GizmoClassLoader gizmoClassLoader) {
+    static MemberAccessor createAccessorFor(Member member,
+            org.optaplanner.core.impl.domain.common.accessor.MemberAccessorFactory.MemberAccessorType memberAccessorType,
+            Class<? extends Annotation> annotationClass, GizmoClassLoader gizmoClassLoader) {
         String className = GizmoMemberAccessorFactory.getGeneratedClassName(member);
         if (gizmoClassLoader.hasBytecodeFor(className)) {
             return createInstance(className, gizmoClassLoader);
         }
         final MutableReference<byte[]> classBytecodeHolder = new MutableReference<>(null);
         ClassOutput classOutput = (path, byteCode) -> classBytecodeHolder.setValue(byteCode);
-        GizmoMemberInfo memberInfo = new GizmoMemberInfo(new GizmoMemberDescriptor(member), annotationClass);
+        GizmoMemberInfo memberInfo = new GizmoMemberInfo(new GizmoMemberDescriptor(member), annotationClass,
+                memberAccessorType);
         defineAccessorFor(className, classOutput, memberInfo);
         byte[] classBytecode = classBytecodeHolder.getValue();
 

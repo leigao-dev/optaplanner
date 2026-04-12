@@ -106,9 +106,9 @@ public abstract class AbstractFromPropertyValueRangeDescriptor<Solution_>
     }
 
     protected ValueRange<?> readValueRange(Object bean, Object parameter) {
-        // OptaPlanner's MemberAccessor doesn't support parameterized getters.
-        // The parameter is ignored; value range is read from the bean directly.
-        Object valueRangeObject = memberAccessor.executeGetter(bean);
+        Object valueRangeObject = memberAccessor.acceptsParameter()
+                ? memberAccessor.executeGetter(bean, parameter)
+                : memberAccessor.executeGetter(bean);
         if (valueRangeObject == null) {
             throw new IllegalStateException("The @" + ValueRangeProvider.class.getSimpleName()
                     + " annotated member (" + memberAccessor

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.domain.variable.PlanningVariable;
 import org.optaplanner.core.impl.domain.common.accessor.MemberAccessor;
+import org.optaplanner.core.impl.domain.common.accessor.MemberAccessorFactory.MemberAccessorType;
 import org.optaplanner.core.impl.testdata.domain.TestdataEntity;
 import org.optaplanner.core.impl.testdata.domain.TestdataValue;
 
@@ -35,7 +36,9 @@ class GizmoMemberAccessorFactoryTest {
     void testReturnedMemberAccessor() throws NoSuchMethodException {
         Method member = TestdataEntity.class.getMethod("getValue");
         MemberAccessor memberAccessor =
-                GizmoMemberAccessorFactory.buildGizmoMemberAccessor(member, PlanningVariable.class, new GizmoClassLoader());
+                GizmoMemberAccessorFactory.buildGizmoMemberAccessor(member,
+                        MemberAccessorType.FIELD_OR_GETTER_METHOD_WITH_SETTER,
+                        PlanningVariable.class, new GizmoClassLoader());
 
         TestdataEntity entity = new TestdataEntity();
         TestdataValue value = new TestdataValue("A");
@@ -70,7 +73,8 @@ class GizmoMemberAccessorFactoryTest {
         });
 
         assertThatCode(() -> {
-            GizmoMemberAccessorFactory.buildGizmoMemberAccessor(member, PlanningVariable.class, new GizmoClassLoader());
+            GizmoMemberAccessorFactory.buildGizmoMemberAccessor(member, MemberAccessorType.FIELD_OR_GETTER_METHOD_WITH_SETTER,
+                    PlanningVariable.class, new GizmoClassLoader());
         }).hasMessage("When using the domainAccessType (GIZMO) the classpath or modulepath must contain " +
                 "io.quarkus.gizmo:gizmo.\nMaybe add a dependency to io.quarkus.gizmo:gizmo.");
     }

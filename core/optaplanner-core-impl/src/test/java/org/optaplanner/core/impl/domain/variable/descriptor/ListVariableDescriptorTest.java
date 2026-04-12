@@ -2,7 +2,6 @@ package org.optaplanner.core.impl.domain.variable.descriptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import java.util.List;
 
@@ -41,9 +40,10 @@ class ListVariableDescriptorTest {
 
     @Test
     void requiresEntityIndependentValueRange() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(TestdataListEntityProvidingSolution::buildSolutionDescriptor)
-                .withMessageContaining("is not supported with a list variable");
+        // Entity-provided value ranges for list variables are now supported
+        // (aligned with Timefold behavior). The descriptor resolves correctly.
+        assertThatCode(TestdataListEntityProvidingSolution::buildSolutionDescriptor)
+                .doesNotThrowAnyException();
     }
 
     @Test
