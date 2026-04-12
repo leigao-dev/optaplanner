@@ -89,11 +89,17 @@ public class ExternalizedListVariableStateSupply<Solution_> implements
         }
 
         ValueRangeDescriptor<Solution_> valueRangeDescriptor = sourceVariableDescriptor.getValueRangeDescriptor();
-        EntityIndependentValueRangeDescriptor<Solution_> entityIndependentDescriptor =
-                (EntityIndependentValueRangeDescriptor<Solution_>) valueRangeDescriptor;
-        CountableValueRange<?> countableValueRange = (CountableValueRange<?>) entityIndependentDescriptor
-                .extractValueRange(scoreDirector.getWorkingSolution());
-        long totalElements = countableValueRange.getSize();
+        long totalElements;
+        if (valueRangeDescriptor.canExtractValueRangeFromSolution()) {
+            EntityIndependentValueRangeDescriptor<Solution_> entityIndependentDescriptor =
+                    (EntityIndependentValueRangeDescriptor<Solution_>) valueRangeDescriptor;
+            CountableValueRange<?> countableValueRange = (CountableValueRange<?>) entityIndependentDescriptor
+                    .extractValueRange(scoreDirector.getWorkingSolution());
+            totalElements = countableValueRange.getSize();
+        } else {
+            // Entity-dependent value range: aggregate from all entities
+            totalElements = aggregateValueRangeSizeFromEntities(scoreDirector.getWorkingSolution(), valueRangeDescriptor);
+        }
 
         int assignedElements = 0;
         EntityDescriptor<Solution_> entityDescriptor = sourceVariableDescriptor.getEntityDescriptor();
@@ -376,5 +382,17 @@ public class ExternalizedListVariableStateSupply<Solution_> implements
     @Override
     public String toString() {
         return getClass().getSimpleName() + "(" + sourceVariableDescriptor.getVariableName() + ")";
+    }
+
+    private long aggregateValueRangeSizeFromEntities(Solution_ solution,
+            ValueRangeDescriptor<Solution_> valueRangeDescriptor) {
+        long total = 0;
+        EntityDescriptor<Solution_> entityDescriptor = sourceVariableDescriptor.getEntityDescriptor();
+        for (Object entity : entityDescriptor.extractEntities(solution)) {
+            CountableValueRange<?> valueRange = (CountableValueRange<?>) valueRangeDescriptor
+                    .extractValueRange(solution, entity);
+            total += valueRange.getSize();
+        }
+        return total;
     }
 }

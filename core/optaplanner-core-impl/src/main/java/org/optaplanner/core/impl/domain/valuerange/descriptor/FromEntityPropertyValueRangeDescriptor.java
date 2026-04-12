@@ -56,6 +56,11 @@ public class FromEntityPropertyValueRangeDescriptor<Solution_>
     }
 
     @Override
+    public boolean canExtractValueRangeFromSolution() {
+        return false;
+    }
+
+    @Override
     public ValueRange<?> extractValueRange(Solution_ solution, Object entity) {
         return readValueRange(entity);
     }

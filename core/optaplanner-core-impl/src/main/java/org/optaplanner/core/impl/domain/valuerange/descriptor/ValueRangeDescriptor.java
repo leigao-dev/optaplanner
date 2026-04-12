@@ -59,4 +59,20 @@ public interface ValueRangeDescriptor<Solution_> {
                 "extractAllValues is not supported by " + getClass().getSimpleName());
     }
 
+    /**
+     * Returns true if the value range can be extracted directly from the solution
+     * without needing a specific entity instance.
+     * <p>
+     * This is used by {@code SolutionDescriptor.countUnassignedValues()} to determine
+     * whether it can pass the solution as the entity parameter to {@link #extractValueRange}.
+     * For solution-level value ranges (e.g., {@link FromSolutionPropertyValueRangeDescriptor}),
+     * this returns true. For entity-level value ranges (e.g., {@link FromEntityPropertyValueRangeDescriptor}),
+     * this returns false because a specific entity instance is required.
+     *
+     * @return true if the value range can be extracted from the solution directly
+     */
+    default boolean canExtractValueRangeFromSolution() {
+        return isEntityIndependent();
+    }
+
 }

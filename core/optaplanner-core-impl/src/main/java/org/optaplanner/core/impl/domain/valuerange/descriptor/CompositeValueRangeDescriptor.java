@@ -51,6 +51,16 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
     }
 
     @Override
+    public boolean canExtractValueRangeFromSolution() {
+        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+            if (!valueRangeDescriptor.canExtractValueRangeFromSolution()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
     public ValueRange<?> extractValueRange(Solution_ solution, Object entity) {
         List<CountableValueRange<?>> childValueRangeList = new ArrayList<>(childValueRangeDescriptorList.size());
         for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {

@@ -1067,12 +1067,27 @@ public class SolutionDescriptor<Solution_> {
     }
 
     private int countUnassignedValues(Solution_ solution, ListVariableDescriptor<Solution_> variableDescriptor) {
-        long totalValueCount = variableDescriptor.getValueCount(solution, null);
+        long totalValueCount;
+        if (variableDescriptor.getValueRangeDescriptor().canExtractValueRangeFromSolution()) {
+            // Entity-independent: can extract value count from solution directly
+            totalValueCount = variableDescriptor.getValueCount(solution, solution);
+        } else {
+            // Entity-dependent: need to aggregate value count from all entities
+            totalValueCount = aggregateValueCountFromEntities(solution, variableDescriptor);
+        }
         MutableInt assignedValuesCount = new MutableInt();
         variableDescriptor.getEntityDescriptor().visitAllEntities(solution,
                 entity -> assignedValuesCount.add(variableDescriptor.getListSize(entity)));
         // TODO maybe detect duplicates and elements that are outside the value range
         return Math.toIntExact(totalValueCount - assignedValuesCount.intValue());
+    }
+
+    private long aggregateValueCountFromEntities(Solution_ solution, ListVariableDescriptor<Solution_> variableDescriptor) {
+        long total = 0;
+        for (Object entity : variableDescriptor.getEntityDescriptor().extractEntities(solution)) {
+            total += variableDescriptor.getValueCount(solution, entity);
+        }
+        return total;
     }
 
     private Stream<Object> extractAllEntitiesStream(Solution_ solution) {
