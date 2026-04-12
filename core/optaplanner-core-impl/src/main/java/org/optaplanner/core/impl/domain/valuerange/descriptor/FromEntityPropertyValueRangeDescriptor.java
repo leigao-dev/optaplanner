@@ -17,9 +17,10 @@ import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescr
 public class FromEntityPropertyValueRangeDescriptor<Solution_>
         extends AbstractFromPropertyValueRangeDescriptor<Solution_> {
 
-    public FromEntityPropertyValueRangeDescriptor(GenuineVariableDescriptor<Solution_> variableDescriptor,
-            boolean addNullInValueRange, MemberAccessor memberAccessor) {
-        super(variableDescriptor, addNullInValueRange, memberAccessor);
+    public FromEntityPropertyValueRangeDescriptor(
+            int ordinal, GenuineVariableDescriptor<Solution_> variableDescriptor, boolean addNullInValueRange,
+            MemberAccessor memberAccessor) {
+        super(ordinal, variableDescriptor, addNullInValueRange, memberAccessor);
     }
 
     /**
@@ -27,23 +28,6 @@ public class FromEntityPropertyValueRangeDescriptor<Solution_>
      */
     public boolean isAddNullInValueRange() {
         return addNullInValueRange;
-    }
-
-    /**
-     * Extracts all values from all entities into a single composite value range.
-     * Used by {@code ReachableValues} to build the entity-value reachability index.
-     */
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    @Override
-    public CountableValueRange<?> extractAllValues(Solution_ solution) {
-        EntityDescriptor<Solution_> entityDescriptor = getVariableDescriptor().getEntityDescriptor();
-        List<?> entityList = entityDescriptor.extractEntities(solution);
-        List rangesFromEntities = new ArrayList<>(entityList.size());
-        for (Object entity : entityList) {
-            CountableValueRange valueRange = (CountableValueRange) extractValueRange(solution, entity);
-            rangesFromEntities.add(valueRange);
-        }
-        return new CompositeCountableValueRange(rangesFromEntities);
     }
 
     // ************************************************************************
@@ -61,8 +45,26 @@ public class FromEntityPropertyValueRangeDescriptor<Solution_>
     }
 
     @Override
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    public CountableValueRange<?> extractAllValues(Solution_ solution) {
+        EntityDescriptor<Solution_> entityDescriptor = getVariableDescriptor().getEntityDescriptor();
+        List<?> entityList = entityDescriptor.extractEntities(solution);
+        List<CountableValueRange> rangesFromEntities = new ArrayList<>(entityList.size());
+        for (Object entity : entityList) {
+            CountableValueRange valueRange = (CountableValueRange) extractValuesFromEntity(solution, entity);
+            rangesFromEntities.add(valueRange);
+        }
+        return new CompositeCountableValueRange(rangesFromEntities);
+    }
+
+    @Override
+    public ValueRange<?> extractValuesFromEntity(Solution_ solution, Object entity) {
+        return readValueRange(entity, solution);
+    }
+
+    @Override
     public ValueRange<?> extractValueRange(Solution_ solution, Object entity) {
-        return readValueRange(entity);
+        return readValueRange(entity, solution);
     }
 
 }

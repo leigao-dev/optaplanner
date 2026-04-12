@@ -60,6 +60,17 @@ public interface ValueRangeDescriptor<Solution_> {
     }
 
     /**
+     * Extracts the {@link ValueRange} from the planning entity.
+     * If the value range is defined at the solution level instead,
+     * this method reads the value range from there.
+     *
+     * @param solution never null
+     * @param entity never null
+     * @return never null
+     */
+    ValueRange<?> extractValuesFromEntity(Solution_ solution, Object entity);
+
+    /**
      * Returns true if the value range can be extracted directly from the solution
      * without needing a specific entity instance.
      * <p>

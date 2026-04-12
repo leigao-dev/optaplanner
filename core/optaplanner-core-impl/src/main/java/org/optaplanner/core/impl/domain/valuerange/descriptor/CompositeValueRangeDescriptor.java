@@ -15,25 +15,19 @@ import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescr
 public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRangeDescriptor<Solution_>
         implements EntityIndependentValueRangeDescriptor<Solution_> {
 
+    private final boolean canExtractValueRangeFromSolution;
     protected final List<ValueRangeDescriptor<Solution_>> childValueRangeDescriptorList;
-    protected boolean entityIndependent;
 
     public CompositeValueRangeDescriptor(
-            GenuineVariableDescriptor<Solution_> variableDescriptor, boolean addNullInValueRange,
+            int ordinal, GenuineVariableDescriptor<Solution_> variableDescriptor, boolean addNullInValueRange,
             List<ValueRangeDescriptor<Solution_>> childValueRangeDescriptorList) {
-        super(variableDescriptor, addNullInValueRange);
+        super(ordinal, variableDescriptor, addNullInValueRange);
         this.childValueRangeDescriptorList = childValueRangeDescriptorList;
-        entityIndependent = true;
+        boolean canExtract = true;
         for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
-            if (!valueRangeDescriptor.isCountable()) {
-                throw new IllegalStateException("The valueRangeDescriptor (" + this
-                        + ") has a childValueRangeDescriptor (" + valueRangeDescriptor
-                        + ") with countable (" + valueRangeDescriptor.isCountable() + ").");
-            }
-            if (!valueRangeDescriptor.isEntityIndependent()) {
-                entityIndependent = false;
-            }
+            canExtract = canExtract && valueRangeDescriptor.canExtractValueRangeFromSolution();
         }
+        this.canExtractValueRangeFromSolution = canExtract;
     }
 
     // ************************************************************************
@@ -47,13 +41,8 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
 
     @Override
     public boolean isEntityIndependent() {
-        return entityIndependent;
-    }
-
-    @Override
-    public boolean canExtractValueRangeFromSolution() {
         for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
-            if (!valueRangeDescriptor.canExtractValueRangeFromSolution()) {
+            if (!valueRangeDescriptor.isEntityIndependent()) {
                 return false;
             }
         }
@@ -61,10 +50,35 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
     }
 
     @Override
+    public boolean canExtractValueRangeFromSolution() {
+        return canExtractValueRangeFromSolution;
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    @Override
+    public CountableValueRange<?> extractAllValues(Solution_ solution) {
+        List childValueRangeList = new ArrayList<>(childValueRangeDescriptorList.size());
+        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+            childValueRangeList.add(valueRangeDescriptor.extractAllValues(solution));
+        }
+        return (CountableValueRange<?>) doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    @Override
+    public ValueRange<?> extractValuesFromEntity(Solution_ solution, Object entity) {
+        List childValueRangeList = new ArrayList<>(childValueRangeDescriptorList.size());
+        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+            childValueRangeList.add(valueRangeDescriptor.extractValuesFromEntity(solution, entity));
+        }
+        return (CountableValueRange<?>) doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
+    }
+
+    @Override
     public ValueRange<?> extractValueRange(Solution_ solution, Object entity) {
         List<CountableValueRange<?>> childValueRangeList = new ArrayList<>(childValueRangeDescriptorList.size());
         for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
-            childValueRangeList.add((CountableValueRange) valueRangeDescriptor.extractValueRange(solution, entity));
+            childValueRangeList.add((CountableValueRange<?>) valueRangeDescriptor.extractValueRange(solution, entity));
         }
         return doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
     }

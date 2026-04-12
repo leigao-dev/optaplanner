@@ -12,13 +12,25 @@ import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescr
  */
 public abstract class AbstractValueRangeDescriptor<Solution_> implements ValueRangeDescriptor<Solution_> {
 
+    private final int ordinal;
     protected final GenuineVariableDescriptor<Solution_> variableDescriptor;
     protected final boolean addNullInValueRange;
 
-    public AbstractValueRangeDescriptor(GenuineVariableDescriptor<Solution_> variableDescriptor,
+    public AbstractValueRangeDescriptor(int ordinal, GenuineVariableDescriptor<Solution_> variableDescriptor,
             boolean addNullInValueRange) {
+        this.ordinal = ordinal;
         this.variableDescriptor = variableDescriptor;
         this.addNullInValueRange = addNullInValueRange;
+    }
+
+    /**
+     * A number unique within a {@link SolutionDescriptor}, increasing sequentially from zero.
+     * Used for indexing in arrays to avoid object hash lookups in maps.
+     *
+     * @return zero or higher
+     */
+    public int getOrdinal() {
+        return ordinal;
     }
 
     @Override

@@ -27,10 +27,10 @@ public abstract class AbstractFromPropertyValueRangeDescriptor<Solution_>
     protected boolean arrayWrapping;
     protected boolean countable;
 
-    public AbstractFromPropertyValueRangeDescriptor(GenuineVariableDescriptor<Solution_> variableDescriptor,
+    public AbstractFromPropertyValueRangeDescriptor(int ordinal, GenuineVariableDescriptor<Solution_> variableDescriptor,
             boolean addNullInValueRange,
             MemberAccessor memberAccessor) {
-        super(variableDescriptor, addNullInValueRange);
+        super(ordinal, variableDescriptor, addNullInValueRange);
         this.memberAccessor = memberAccessor;
         ValueRangeProvider valueRangeProviderAnnotation = memberAccessor.getAnnotation(ValueRangeProvider.class);
         if (valueRangeProviderAnnotation == null) {
@@ -102,6 +102,12 @@ public abstract class AbstractFromPropertyValueRangeDescriptor<Solution_>
     }
 
     protected ValueRange<?> readValueRange(Object bean) {
+        return readValueRange(bean, null);
+    }
+
+    protected ValueRange<?> readValueRange(Object bean, Object parameter) {
+        // OptaPlanner's MemberAccessor doesn't support parameterized getters.
+        // The parameter is ignored; value range is read from the bean directly.
         Object valueRangeObject = memberAccessor.executeGetter(bean);
         if (valueRangeObject == null) {
             throw new IllegalStateException("The @" + ValueRangeProvider.class.getSimpleName()
@@ -136,6 +142,10 @@ public abstract class AbstractFromPropertyValueRangeDescriptor<Solution_>
                     + "Maybe apply overconstrained planning as described in the documentation.");
         }
         return valueRange;
+    }
+
+    protected ValueRange<?> readValueRangeForSolution(Solution_ solution) {
+        return readValueRange(solution);
     }
 
     private <T> List<T> transformCollectionToList(Collection<T> collection) {
