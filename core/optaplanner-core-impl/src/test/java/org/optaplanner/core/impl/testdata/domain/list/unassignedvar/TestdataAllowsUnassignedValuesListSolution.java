@@ -1,0 +1,54 @@
+package org.optaplanner.core.impl.testdata.domain.list.unassignedvar;
+
+import java.util.List;
+
+import org.optaplanner.core.api.domain.solution.PlanningEntityCollectionProperty;
+import org.optaplanner.core.api.domain.solution.PlanningScore;
+import org.optaplanner.core.api.domain.solution.PlanningSolution;
+import org.optaplanner.core.api.domain.solution.ProblemFactCollectionProperty;
+import org.optaplanner.core.api.domain.valuerange.ValueRangeProvider;
+import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
+import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
+
+@PlanningSolution
+public class TestdataAllowsUnassignedValuesListSolution {
+
+    public static SolutionDescriptor<TestdataAllowsUnassignedValuesListSolution> buildSolutionDescriptor() {
+        return SolutionDescriptor.buildSolutionDescriptor(
+                TestdataAllowsUnassignedValuesListSolution.class,
+                TestdataAllowsUnassignedValuesListEntity.class,
+                TestdataAllowsUnassignedValuesListValue.class);
+    }
+
+    private List<TestdataAllowsUnassignedValuesListValue> valueList;
+    private List<TestdataAllowsUnassignedValuesListEntity> entityList;
+    private SimpleScore score;
+
+    @ValueRangeProvider(id = "valueRange")
+    @ProblemFactCollectionProperty
+    public List<TestdataAllowsUnassignedValuesListValue> getValueList() {
+        return valueList;
+    }
+
+    public void setValueList(List<TestdataAllowsUnassignedValuesListValue> valueList) {
+        this.valueList = valueList;
+    }
+
+    @PlanningEntityCollectionProperty
+    public List<TestdataAllowsUnassignedValuesListEntity> getEntityList() {
+        return entityList;
+    }
+
+    public void setEntityList(List<TestdataAllowsUnassignedValuesListEntity> entityList) {
+        this.entityList = entityList;
+    }
+
+    @PlanningScore
+    public SimpleScore getScore() {
+        return score;
+    }
+
+    public void setScore(SimpleScore score) {
+        this.score = score;
+    }
+}

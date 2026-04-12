@@ -1,6 +1,9 @@
 package org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -127,6 +130,12 @@ public class KOptListMoveIteratorTest {
             entityList.add(entity + "-end");
             when(mocks.listVariableDescriptor.getListVariable(entity)).thenReturn(entityList);
             when(mocks.listVariableDescriptor.getFirstUnpinnedIndex(entity)).thenReturn(0);
+            when(mocks.listVariableDescriptor.getUnpinnedSubList(entity)).thenReturn(entityList);
+            when(mocks.listVariableDescriptor.getUnpinnedSubListSize(entity)).thenReturn(entityList.size());
+            doAnswer(invocation -> {
+                java.util.Random random = invocation.getArgument(1, java.util.Random.class);
+                return entityList.get(random.nextInt(entityList.size()));
+            }).when(mocks.listVariableDescriptor).getRandomUnpinnedElement(eq(entity), any());
 
             entityToList.put(entity, entityList);
             entityToOffset.put(entity, 1);
@@ -224,6 +233,12 @@ public class KOptListMoveIteratorTest {
             entityList.add(entity + "-end");
             when(mocks.listVariableDescriptor.getListVariable(entity)).thenReturn(entityList);
             when(mocks.listVariableDescriptor.getFirstUnpinnedIndex(entity)).thenReturn(0);
+            when(mocks.listVariableDescriptor.getUnpinnedSubList(entity)).thenReturn(entityList);
+            when(mocks.listVariableDescriptor.getUnpinnedSubListSize(entity)).thenReturn(entityList.size());
+            doAnswer(invocation -> {
+                java.util.Random random = invocation.getArgument(1, java.util.Random.class);
+                return entityList.get(random.nextInt(entityList.size()));
+            }).when(mocks.listVariableDescriptor).getRandomUnpinnedElement(eq(entity), any());
 
             entityToList.put(entity, entityList);
             entityToOffset.put(entity, 1);
@@ -317,7 +332,7 @@ public class KOptListMoveIteratorTest {
 
     @Test
     void testSequentialKOptOnSameEntity() {
-        KOptListMoveIteratorMockData mocks = createMockKOptListMoveIterator(2, 4, new int[] { 1, 1, 1, 1 });
+        KOptListMoveIteratorMockData mocks = createMockKOptListMoveIterator(2, 5, new int[] { 1, 1, 1, 1 });
 
         KOptMoveInfo kOptMoveInfo = setupValidOddSequentialKOptMove(mocks, 3, "e1", "e1", "e1");
         KOptListMove<?> kOptListMove = (KOptListMove<?>) mocks.kOptListMoveIterator.createUpcomingSelection();
@@ -330,7 +345,7 @@ public class KOptListMoveIteratorTest {
 
     @Test
     void testSequentialKOptOnDifferentEntities() {
-        KOptListMoveIteratorMockData mocks = createMockKOptListMoveIterator(2, 4, new int[] { 1, 1, 1, 1 });
+        KOptListMoveIteratorMockData mocks = createMockKOptListMoveIterator(2, 5, new int[] { 1, 1, 1, 1 });
 
         KOptMoveInfo kOptMoveInfo = setupValidOddSequentialKOptMove(mocks, 5, "e1", "e2", "e1", "e2", "e1");
         KOptListMove<?> kOptListMove = (KOptListMove<?>) mocks.kOptListMoveIterator.createUpcomingSelection();
@@ -339,7 +354,7 @@ public class KOptListMoveIteratorTest {
 
     @Test
     void testNonsequentialKOptOnSameEntity() {
-        KOptListMoveIteratorMockData mocks = createMockKOptListMoveIterator(2, 4, new int[] { 1, 1, 1, 1 });
+        KOptListMoveIteratorMockData mocks = createMockKOptListMoveIterator(2, 6, new int[] { 1, 1, 1, 1 });
 
         KOptMoveInfo kOptMoveInfo = setupValidNonsequential4OptMove(mocks, "e1", "e1", "e1", "e1", "e1");
         KOptListMove<?> kOptListMove = (KOptListMove<?>) mocks.kOptListMoveIterator.createUpcomingSelection();
@@ -348,7 +363,7 @@ public class KOptListMoveIteratorTest {
 
     @Test
     void testNonsequentialKOptOnDifferentEntity() {
-        KOptListMoveIteratorMockData mocks = createMockKOptListMoveIterator(2, 4, new int[] { 1, 1, 1, 1 });
+        KOptListMoveIteratorMockData mocks = createMockKOptListMoveIterator(2, 6, new int[] { 1, 1, 1, 1 });
 
         KOptMoveInfo kOptMoveInfo = setupValidNonsequential4OptMove(mocks, "e1", "e2", "e1", "e2", "e1");
         KOptListMove<?> kOptListMove = (KOptListMove<?>) mocks.kOptListMoveIterator.createUpcomingSelection();

@@ -1,5 +1,6 @@
 package org.optaplanner.core.impl.heuristic.selector.move.generic.list;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,8 +38,7 @@ public class ListUnassignMove<Solution_> extends AbstractMove<Solution_> {
 
     @Override
     public AbstractMove<Solution_> createUndoMove(ScoreDirector<Solution_> scoreDirector) {
-        // The unassign move only serves as an undo move of the assign move. It is never being undone.
-        throw new UnsupportedOperationException("Undoing an unassign move is unsupported.");
+        return new ListAssignMove<>(variableDescriptor, getMovedValue(), sourceEntity, sourceIndex);
     }
 
     @Override
@@ -61,6 +61,16 @@ public class ListUnassignMove<Solution_> extends AbstractMove<Solution_> {
     @Override
     public String getSimpleMoveTypeDescription() {
         return getClass().getSimpleName() + "(" + variableDescriptor.getSimpleEntityAndVariableName() + ")";
+    }
+
+    @Override
+    public Collection<Object> getPlanningEntities() {
+        return List.of(sourceEntity);
+    }
+
+    @Override
+    public Collection<Object> getPlanningValues() {
+        return List.of(getMovedValue());
     }
 
     @Override

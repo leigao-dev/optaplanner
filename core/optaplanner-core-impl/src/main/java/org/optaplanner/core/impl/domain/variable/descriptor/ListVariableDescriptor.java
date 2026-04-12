@@ -177,6 +177,12 @@ public class ListVariableDescriptor<Solution_> extends GenuineVariableDescriptor
         return listSize - firstUnpinnedIndex;
     }
 
+    public Object getRandomUnpinnedElement(Object entity, java.util.Random workingRandom) {
+        List<Object> listVariable = getListVariable(entity);
+        int firstUnpinnedIndex = getFirstUnpinnedIndex(entity);
+        return listVariable.get(workingRandom.nextInt(listVariable.size() - firstUnpinnedIndex) + firstUnpinnedIndex);
+    }
+
     public List<Object> getUnpinnedSubList(Object entity) {
         int firstUnpinnedIndex = getFirstUnpinnedIndex(entity);
         List<Object> entityList = getListVariable(entity);

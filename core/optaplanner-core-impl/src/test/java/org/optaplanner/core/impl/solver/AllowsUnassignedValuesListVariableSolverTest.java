@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.optaplanner.core.api.domain.entity.PlanningEntity;
 import org.optaplanner.core.api.domain.solution.PlanningEntityCollectionProperty;
 import org.optaplanner.core.api.domain.solution.PlanningScore;
@@ -18,10 +21,99 @@ import org.optaplanner.core.api.score.calculator.EasyScoreCalculator;
 import org.optaplanner.core.api.solver.Solver;
 import org.optaplanner.core.api.solver.SolverFactory;
 import org.optaplanner.core.config.constructionheuristic.ConstructionHeuristicPhaseConfig;
+import org.optaplanner.core.config.heuristic.selector.move.MoveSelectorConfig;
+import org.optaplanner.core.config.heuristic.selector.move.composite.UnionMoveSelectorConfig;
+import org.optaplanner.core.config.heuristic.selector.move.generic.ChangeMoveSelectorConfig;
+import org.optaplanner.core.config.heuristic.selector.move.generic.SwapMoveSelectorConfig;
+import org.optaplanner.core.config.heuristic.selector.move.generic.list.SubListChangeMoveSelectorConfig;
+import org.optaplanner.core.config.heuristic.selector.move.generic.list.SubListSwapMoveSelectorConfig;
+import org.optaplanner.core.config.heuristic.selector.move.generic.list.kopt.KOptListMoveSelectorConfig;
+import org.optaplanner.core.config.localsearch.LocalSearchPhaseConfig;
+import org.optaplanner.core.config.localsearch.decider.acceptor.LocalSearchAcceptorConfig;
+import org.optaplanner.core.config.localsearch.decider.forager.LocalSearchForagerConfig;
+import org.optaplanner.core.config.solver.EnvironmentMode;
 import org.optaplanner.core.config.solver.SolverConfig;
+import org.optaplanner.core.config.solver.termination.TerminationConfig;
 import org.optaplanner.core.impl.testdata.domain.TestdataObject;
 
 class AllowsUnassignedValuesListVariableSolverTest {
+
+    /**
+     * Parameterized test for Local Search with various move selector combinations.
+     * This test aligns with Timefold's implementation to verify allowsUnassignedValues
+     * works correctly in Local Search phase.
+     */
+    @ParameterizedTest
+    @EnumSource
+    void runSolverWithLocalSearch(ListVariableMoveType moveType) {
+        // Generate solution with 5 entities and 25 values
+        TestdataAllowsUnassignedListSolution solution = new TestdataAllowsUnassignedListSolution();
+        solution.setEntityList(IntStream.range(0, 5)
+                .mapToObj(i -> new TestdataAllowsUnassignedListEntity("e" + i))
+                .toList());
+        solution.setValueList(IntStream.range(0, 25)
+                .mapToObj(i -> new TestdataAllowsUnassignedListValue("v" + i))
+                .toList());
+
+        // Generate deterministic, fully asserted solver with CH + LS phases
+        // OptaPlanner does not have TRACKED_FULL_ASSERT (used in Timefold);
+        // FULL_ASSERT is the strongest assertion mode available.
+        SolverConfig solverConfig = new SolverConfig()
+                .withEnvironmentMode(EnvironmentMode.FULL_ASSERT)
+                .withSolutionClass(TestdataAllowsUnassignedListSolution.class)
+                .withEntityClasses(TestdataAllowsUnassignedListEntity.class)
+                .withEasyScoreCalculatorClass(TestdataAllowsUnassignedListEasyScoreCalculator.class)
+                .withPhases(new ConstructionHeuristicPhaseConfig(),
+                        new LocalSearchPhaseConfig()
+                                .withAcceptorConfig(new LocalSearchAcceptorConfig()
+                                        .withEntityTabuSize(1)
+                                        .withValueTabuSize(1)
+                                        .withMoveTabuSize(1))
+                                .withForagerConfig(new LocalSearchForagerConfig()
+                                        .withAcceptedCountLimit(100))
+                                .withTerminationConfig(new TerminationConfig().withStepCountLimit(1000))
+                                .withMoveSelectorConfig(new UnionMoveSelectorConfig()
+                                        .withMoveSelectors(moveType.moveSelectorConfigs)));
+        SolverFactory<TestdataAllowsUnassignedListSolution> solverFactory = SolverFactory.create(solverConfig);
+        Solver<TestdataAllowsUnassignedListSolution> solver = solverFactory.buildSolver();
+
+        // Run solver and verify result
+        TestdataAllowsUnassignedListSolution bestSolution = solver.solve(solution);
+        assertThat(bestSolution).isNotNull();
+        assertThat(bestSolution.getScore()).isNotNull();
+    }
+
+    /**
+     * Enum defining various move selector combinations for Local Search testing.
+     * Each combination tests different aspects of the allowsUnassignedValues feature.
+     */
+    enum ListVariableMoveType {
+        CHANGE_AND_SWAP(new ChangeMoveSelectorConfig(), new SwapMoveSelectorConfig()),
+        CHANGE_SWAP_AND_SUBLIST_CHANGE(new ChangeMoveSelectorConfig(), new SwapMoveSelectorConfig(),
+                new SubListChangeMoveSelectorConfig()),
+        CHANGE_SWAP_AND_SUBLIST_SWAP(new ChangeMoveSelectorConfig(), new SwapMoveSelectorConfig(),
+                new SubListSwapMoveSelectorConfig()),
+        KOPT(new KOptListMoveSelectorConfig()
+                .withMinimumK(2)
+                .withMaximumK(3)),
+        CHANGE_SWAP_AND_KOPT(new ChangeMoveSelectorConfig(), new SwapMoveSelectorConfig(),
+                new KOptListMoveSelectorConfig()
+                        .withMinimumK(2)
+                        .withMaximumK(3)),
+        ALL(new ChangeMoveSelectorConfig(),
+                new SwapMoveSelectorConfig(),
+                new SubListChangeMoveSelectorConfig(),
+                new SubListSwapMoveSelectorConfig(),
+                new KOptListMoveSelectorConfig()
+                        .withMinimumK(2)
+                        .withMaximumK(3));
+
+        private final MoveSelectorConfig<?>[] moveSelectorConfigs;
+
+        ListVariableMoveType(MoveSelectorConfig<?>... moveSelectorConfigs) {
+            this.moveSelectorConfigs = moveSelectorConfigs;
+        }
+    }
 
     @Test
     void solveWithAllowsUnassignedValues_1entity_1value_CHonly() {

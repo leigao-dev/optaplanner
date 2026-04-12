@@ -1,5 +1,7 @@
 package org.optaplanner.core.impl.heuristic.selector.move.generic.list;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 import org.optaplanner.core.api.score.director.ScoreDirector;
@@ -78,6 +80,16 @@ public class ListAssignMove<Solution_> extends AbstractMove<Solution_> {
     @Override
     public String getSimpleMoveTypeDescription() {
         return getClass().getSimpleName() + "(" + variableDescriptor.getSimpleEntityAndVariableName() + ")";
+    }
+
+    @Override
+    public Collection<Object> getPlanningEntities() {
+        return List.of(destinationEntity);
+    }
+
+    @Override
+    public Collection<Object> getPlanningValues() {
+        return List.of(planningValue);
     }
 
     @Override

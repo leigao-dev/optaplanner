@@ -5,33 +5,54 @@ import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.pha
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.solvingStarted;
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.stepStarted;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.getListVariableDescriptor;
+import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.getPinnedAllowsUnassignedvaluesListVariableDescriptor;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockEntityIndependentValueSelector;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockEntitySelector;
+import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockIterableValueSelector;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockNeverEndingEntityIndependentValueSelector;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertAllCodesOfIterableSelector;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertAllCodesOfIterator;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertCodesOfNeverEndingIterableSelector;
+import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertCodesOfNeverEndingIterator;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertEmptyNeverEndingIterableSelector;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.verifyPhaseLifecycle;
 import static org.optaplanner.core.impl.testdata.util.PlannerTestUtils.mockScoreDirector;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.optaplanner.core.api.domain.entity.PlanningEntity;
+import org.optaplanner.core.api.domain.solution.PlanningEntityCollectionProperty;
+import org.optaplanner.core.api.domain.solution.PlanningScore;
+import org.optaplanner.core.api.domain.solution.PlanningSolution;
+import org.optaplanner.core.api.domain.solution.ProblemFactCollectionProperty;
+import org.optaplanner.core.api.domain.valuerange.ValueRangeProvider;
+import org.optaplanner.core.api.domain.variable.PlanningListVariable;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
+import org.optaplanner.core.config.heuristic.selector.common.SelectionCacheType;
+import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import org.optaplanner.core.impl.heuristic.selector.entity.EntitySelector;
+import org.optaplanner.core.impl.heuristic.selector.entity.FromSolutionEntitySelector;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
+import org.optaplanner.core.impl.localsearch.scope.LocalSearchPhaseScope;
 import org.optaplanner.core.impl.phase.scope.AbstractPhaseScope;
 import org.optaplanner.core.impl.phase.scope.AbstractStepScope;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
+import org.optaplanner.core.impl.testdata.domain.TestdataObject;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListEntity;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListSolution;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListValue;
 import org.optaplanner.core.impl.testdata.domain.list.pinned.TestdataPinnedListValue;
 import org.optaplanner.core.impl.testdata.domain.list.pinned.TestdataPinnedWithIndexListEntity;
 import org.optaplanner.core.impl.testdata.domain.list.pinned.TestdataPinnedWithIndexListSolution;
+import org.optaplanner.core.impl.testdata.domain.list.pinned.unassigned.TestdataPinnedUnassignedValuesListEntity;
+import org.optaplanner.core.impl.testdata.domain.list.pinned.unassigned.TestdataPinnedUnassignedValuesListSolution;
+import org.optaplanner.core.impl.testdata.domain.list.pinned.unassigned.TestdataPinnedUnassignedValuesListValue;
 import org.optaplanner.core.impl.testutil.TestRandom;
 
 class ElementDestinationSelectorTest {
@@ -252,6 +273,79 @@ class ElementDestinationSelectorTest {
     }
 
     @Test
+    void originalWithAllowsUnassignedValues() {
+        TestdataAllowsUnassignedListValue v1 = new TestdataAllowsUnassignedListValue("1");
+        TestdataAllowsUnassignedListValue v2 = new TestdataAllowsUnassignedListValue("2");
+        TestdataAllowsUnassignedListValue v3 = new TestdataAllowsUnassignedListValue("3");
+        TestdataAllowsUnassignedListEntity a = TestdataAllowsUnassignedListEntity.createWithValues("A", v1);
+        TestdataAllowsUnassignedListEntity b = TestdataAllowsUnassignedListEntity.createWithValues("B");
+
+        TestdataAllowsUnassignedListSolution solution = new TestdataAllowsUnassignedListSolution();
+        solution.setEntityList(List.of(a, b));
+        solution.setValueList(List.of(v1, v2, v3));
+
+        InnerScoreDirector<TestdataAllowsUnassignedListSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataAllowsUnassignedListSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        @SuppressWarnings("unchecked")
+        EntitySelector<TestdataAllowsUnassignedListSolution> entitySelector =
+                (EntitySelector<TestdataAllowsUnassignedListSolution>) (EntitySelector<?>) mockEntitySelector(a, b);
+        @SuppressWarnings("unchecked")
+        EntityIndependentValueSelector<TestdataAllowsUnassignedListSolution> valueSelector =
+                (EntityIndependentValueSelector<TestdataAllowsUnassignedListSolution>) (EntityIndependentValueSelector<?>) mockEntityIndependentValueSelector(
+                        (org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor) getAllowsUnassignedListVariableDescriptor(
+                                scoreDirector),
+                        v3, v2, v1);
+
+        ElementDestinationSelector<TestdataAllowsUnassignedListSolution> selector = new ElementDestinationSelector<>(
+                entitySelector, valueSelector, false);
+
+        solvingStarted(selector, scoreDirector);
+
+        assertAllCodesOfIterableSelector(selector, 4,
+                "A[0]",
+                "B[0]",
+                "A[1]",
+                "unassigned");
+    }
+
+    @Test
+    void randomWithAllowsUnassignedValues() {
+        TestdataAllowsUnassignedListValue v1 = new TestdataAllowsUnassignedListValue("1");
+        TestdataAllowsUnassignedListEntity a = TestdataAllowsUnassignedListEntity.createWithValues("A");
+
+        TestdataAllowsUnassignedListSolution solution = new TestdataAllowsUnassignedListSolution();
+        solution.setEntityList(List.of(a));
+        solution.setValueList(List.of(v1));
+
+        InnerScoreDirector<TestdataAllowsUnassignedListSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataAllowsUnassignedListSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        FromSolutionEntitySelector<TestdataAllowsUnassignedListSolution> entitySelector = new FromSolutionEntitySelector<>(
+                scoreDirector.getSolutionDescriptor().findEntityDescriptorOrFail(TestdataAllowsUnassignedListEntity.class),
+                SelectionCacheType.PHASE,
+                true);
+        @SuppressWarnings("unchecked")
+        EntityIndependentValueSelector<TestdataAllowsUnassignedListSolution> valueSelector =
+                (EntityIndependentValueSelector<TestdataAllowsUnassignedListSolution>) (EntityIndependentValueSelector<?>) mockNeverEndingEntityIndependentValueSelector(
+                        (org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor) getAllowsUnassignedListVariableDescriptor(
+                                scoreDirector),
+                        v1);
+
+        ElementDestinationSelector<TestdataAllowsUnassignedListSolution> selector = new ElementDestinationSelector<>(
+                entitySelector, valueSelector, true);
+        SolverScope<TestdataAllowsUnassignedListSolution> solverScope =
+                solvingStarted(selector, scoreDirector, new Random(0));
+        phaseStarted(selector, solverScope);
+
+        assertCodesOfNeverEndingIterableSelector(selector, 2,
+                "A[0]",
+                "unassigned");
+    }
+
+    @Test
     void phaseLifecycle() {
         InnerScoreDirector<TestdataListSolution, SimpleScore> scoreDirector =
                 mockScoreDirector(TestdataListSolution.buildSolutionDescriptor());
@@ -277,5 +371,213 @@ class ElementDestinationSelectorTest {
 
         verifyPhaseLifecycle(entitySelector, 1, 1, 2);
         verifyPhaseLifecycle(valueSelector, 1, 1, 2);
+    }
+
+    @Test
+    void randomPartiallyPinnedAndUnassigned() {
+        TestdataPinnedUnassignedValuesListValue v1 = new TestdataPinnedUnassignedValuesListValue("1");
+        TestdataPinnedUnassignedValuesListValue v2 = new TestdataPinnedUnassignedValuesListValue("2");
+        TestdataPinnedUnassignedValuesListValue v3 = new TestdataPinnedUnassignedValuesListValue("3");
+        TestdataPinnedUnassignedValuesListValue v4 = new TestdataPinnedUnassignedValuesListValue("4");
+        TestdataPinnedUnassignedValuesListValue v5 = new TestdataPinnedUnassignedValuesListValue("5");
+        TestdataPinnedUnassignedValuesListValue v6 = new TestdataPinnedUnassignedValuesListValue("6");
+        TestdataPinnedUnassignedValuesListValue unassignedValue = new TestdataPinnedUnassignedValuesListValue("7");
+        TestdataPinnedUnassignedValuesListEntity a = new TestdataPinnedUnassignedValuesListEntity("A", v1, v2);
+        TestdataPinnedUnassignedValuesListEntity b = new TestdataPinnedUnassignedValuesListEntity("B");
+        TestdataPinnedUnassignedValuesListEntity c = new TestdataPinnedUnassignedValuesListEntity("C", v3);
+        TestdataPinnedUnassignedValuesListEntity d = new TestdataPinnedUnassignedValuesListEntity("D", v4, v5, v6);
+        a.setPlanningPinToIndex(1);
+        c.setPlanningPinToIndex(1);
+        d.setPlanningPinToIndex(2);
+
+        TestdataPinnedUnassignedValuesListSolution solution = new TestdataPinnedUnassignedValuesListSolution();
+        solution.setEntityList(List.of(a, b, c, d));
+        solution.setValueList(List.of(v1, v2, v3, v4, v5, v6, unassignedValue));
+        updateShadowVariables(solution);
+
+        TestRandom random = new TestRandom(
+                0, // Unassigned element goes first.
+                1, // DestinationSelector: First entity
+                0, // EntitySelector: A
+                2, // DestinationSelector: Second entity
+                1, // EntitySelector: B
+                3, // DestinationSelector: Third entity
+                2, // EntitySelector: C
+                4, // DestinationSelector: Fourth entity
+                3, // EntitySelector: D
+                5, // DestinationSelector: First value
+                6, // Destination Selector: Second value
+                7, // Destination Selector: Third value; doesn't exist
+                3, // EntitySelector: D
+                0, // First unpinned position on D
+                8, // Destination Selector: Fourth value; doesn't exist
+                3, // EntitySelector: D
+                1, // Second unpinned position on D
+                -1); // (not tested)
+
+        var solutionDescriptor = TestdataPinnedUnassignedValuesListSolution.buildSolutionDescriptor();
+        InnerScoreDirector<TestdataPinnedUnassignedValuesListSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(solutionDescriptor);
+        scoreDirector.setWorkingSolution(solution);
+
+        SolverScope<TestdataPinnedUnassignedValuesListSolution> solverScope = new SolverScope<>();
+        solverScope.setScoreDirector(scoreDirector);
+        solverScope.setWorkingRandom(random);
+        FromSolutionEntitySelector<TestdataPinnedUnassignedValuesListSolution> entitySelector =
+                new FromSolutionEntitySelector<>(
+                        solutionDescriptor.findEntityDescriptorOrFail(TestdataPinnedUnassignedValuesListEntity.class),
+                        SelectionCacheType.PHASE, true);
+        entitySelector.solvingStarted(solverScope);
+        entitySelector.phaseStarted(new LocalSearchPhaseScope<>(solverScope));
+
+        @SuppressWarnings("unchecked")
+        EntityIndependentValueSelector<TestdataPinnedUnassignedValuesListSolution> valueSelector =
+                (EntityIndependentValueSelector<TestdataPinnedUnassignedValuesListSolution>) (EntityIndependentValueSelector<?>) mockIterableValueSelector(
+                        getPinnedAllowsUnassignedvaluesListVariableDescriptor(scoreDirector),
+                        unassignedValue, v6, v5, v4, v3, v2, v1);
+        ElementDestinationSelector<TestdataPinnedUnassignedValuesListSolution> selector =
+                new ElementDestinationSelector<>(entitySelector, valueSelector, true);
+        selector.solvingStarted(solverScope);
+        selector.phaseStarted(new LocalSearchPhaseScope<>(solverScope));
+
+        assertCodesOfNeverEndingIterator(selector.iterator(),
+                "unassigned",
+                "A[1]",
+                "B[0]",
+                "C[1]",
+                "D[2]",
+                "D[3]",
+                "D[2]",
+                "D[1]",
+                "A[1]");
+    }
+
+    @Test
+    @Disabled("OptaPlanner does not have FilteringEntityByValueSelector required by this Timefold test")
+    void originalWithEntityValueRange() {
+        // This test is migrated from Timefold's ElementDestinationSelectorTest.originalWithEntityValueRange().
+        // It cannot be enabled because OptaPlanner does not have FilteringEntityByValueSelector,
+        // which is required to filter entities by value reachability in entity-provided value range scenarios.
+    }
+
+    @Test
+    @Disabled("OptaPlanner ElementDestinationSelector lacks the 5-arg constructor with replayingValueSelector "
+            + "required by this Timefold test")
+    void discardOldValues() {
+        // This test is migrated from Timefold's ElementDestinationSelectorTest.discardOldValues().
+        // It cannot be enabled because OptaPlanner's ElementDestinationSelector only has a 3-arg constructor
+        // (entitySelector, valueSelector, randomSelection), while this test requires the 5-arg constructor
+        // (entitySelector, replayingValueSelector, valueSelector, randomSelection, isExhaustiveSearch).
+    }
+
+    @Test
+    @Disabled("OptaPlanner ElementDestinationSelector lacks the 5-arg constructor with replayingValueSelector "
+            + "required by this Timefold test")
+    void discardOldValuesAndResetState() {
+        // This test is migrated from Timefold's ElementDestinationSelectorTest.discardOldValuesAndResetState().
+        // It cannot be enabled because OptaPlanner's ElementDestinationSelector only has a 3-arg constructor
+        // (entitySelector, valueSelector, randomSelection), while this test requires the 5-arg constructor
+        // (entitySelector, replayingValueSelector, valueSelector, randomSelection, isExhaustiveSearch).
+    }
+
+    @Test
+    @Disabled("OptaPlanner lacks FilteringValueRangeSelector, IterableFromEntityPropertyValueSelector, "
+            + "and FilteringEntityByValueSelector required by this Timefold test")
+    void randomWithEntityValueRange() {
+        // This test is migrated from Timefold's ElementDestinationSelectorTest.randomWithEntityValueRange().
+        // It cannot be enabled because OptaPlanner does not have:
+        // - FilteringValueRangeSelector
+        // - IterableFromEntityPropertyValueSelector
+        // - FilteringEntityByValueSelector
+    }
+
+    @Test
+    @Disabled("OptaPlanner ElementDestinationSelector lacks the 5-arg constructor with replayingValueSelector "
+            + "and isExhaustiveSearch, and lacks FilteringEntityByValueSelector required by this Timefold test")
+    void refreshReachableEntities() {
+        // This test is migrated from Timefold's ElementDestinationSelectorTest.refreshReachableEntities().
+        // It cannot be enabled because:
+        // - OptaPlanner's ElementDestinationSelector only has a 3-arg constructor (entitySelector, valueSelector, randomSelection)
+        // - OptaPlanner does not have FilteringEntityByValueSelector
+    }
+
+    private static
+            org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor<TestdataAllowsUnassignedListSolution>
+            getAllowsUnassignedListVariableDescriptor(
+                    InnerScoreDirector<TestdataAllowsUnassignedListSolution, ?> scoreDirector) {
+        return (org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor<TestdataAllowsUnassignedListSolution>) scoreDirector
+                .getSolutionDescriptor()
+                .getEntityDescriptorStrict(TestdataAllowsUnassignedListEntity.class)
+                .getGenuineVariableDescriptor("valueList");
+    }
+
+    @PlanningEntity
+    public static class TestdataAllowsUnassignedListEntity extends TestdataObject {
+
+        @PlanningListVariable(allowsUnassignedValues = true, valueRangeProviderRefs = "valueRange")
+        private List<TestdataAllowsUnassignedListValue> valueList = new ArrayList<>();
+
+        static TestdataAllowsUnassignedListEntity createWithValues(String code, TestdataAllowsUnassignedListValue... values) {
+            TestdataAllowsUnassignedListEntity entity = new TestdataAllowsUnassignedListEntity();
+            entity.setCode(code);
+            entity.setValueList(List.of(values));
+            return entity;
+        }
+
+        public List<TestdataAllowsUnassignedListValue> getValueList() {
+            return valueList;
+        }
+
+        public void setValueList(List<TestdataAllowsUnassignedListValue> valueList) {
+            this.valueList = new ArrayList<>(valueList);
+        }
+    }
+
+    public static class TestdataAllowsUnassignedListValue extends TestdataObject {
+
+        public TestdataAllowsUnassignedListValue(String code) {
+            super(code);
+        }
+    }
+
+    @PlanningSolution
+    public static class TestdataAllowsUnassignedListSolution {
+
+        private List<TestdataAllowsUnassignedListValue> valueList;
+        private List<TestdataAllowsUnassignedListEntity> entityList;
+        private SimpleScore score;
+
+        static SolutionDescriptor<TestdataAllowsUnassignedListSolution> buildSolutionDescriptor() {
+            return SolutionDescriptor.buildSolutionDescriptor(TestdataAllowsUnassignedListSolution.class,
+                    TestdataAllowsUnassignedListEntity.class);
+        }
+
+        @ValueRangeProvider(id = "valueRange")
+        @ProblemFactCollectionProperty
+        public List<TestdataAllowsUnassignedListValue> getValueList() {
+            return valueList;
+        }
+
+        public void setValueList(List<TestdataAllowsUnassignedListValue> valueList) {
+            this.valueList = valueList;
+        }
+
+        @PlanningEntityCollectionProperty
+        public List<TestdataAllowsUnassignedListEntity> getEntityList() {
+            return entityList;
+        }
+
+        public void setEntityList(List<TestdataAllowsUnassignedListEntity> entityList) {
+            this.entityList = entityList;
+        }
+
+        @PlanningScore
+        public SimpleScore getScore() {
+            return score;
+        }
+
+        public void setScore(SimpleScore score) {
+            this.score = score;
+        }
     }
 }

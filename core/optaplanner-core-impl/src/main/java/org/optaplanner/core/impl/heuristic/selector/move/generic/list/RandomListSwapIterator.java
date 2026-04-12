@@ -4,8 +4,7 @@ import java.util.Iterator;
 
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.heuristic.selector.common.iterator.UpcomingSelectionIterator;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
@@ -15,19 +14,16 @@ import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValue
  */
 public class RandomListSwapIterator<Solution_> extends UpcomingSelectionIterator<Move<Solution_>> {
 
-    private final SingletonInverseVariableSupply inverseVariableSupply;
-    private final IndexVariableSupply indexVariableSupply;
+    private final ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply;
     private final ListVariableDescriptor<Solution_> listVariableDescriptor;
     private final Iterator<Object> leftValueIterator;
     private final Iterator<Object> rightValueIterator;
 
     public RandomListSwapIterator(
-            SingletonInverseVariableSupply inverseVariableSupply,
-            IndexVariableSupply indexVariableSupply,
+            ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply,
             EntityIndependentValueSelector<Solution_> leftValueSelector,
             EntityIndependentValueSelector<Solution_> rightValueSelector) {
-        this.inverseVariableSupply = inverseVariableSupply;
-        this.indexVariableSupply = indexVariableSupply;
+        this.listVariableStateSupply = listVariableStateSupply;
         this.listVariableDescriptor = (ListVariableDescriptor<Solution_>) leftValueSelector.getVariableDescriptor();
         this.leftValueIterator = leftValueSelector.iterator();
         this.rightValueIterator = rightValueSelector.iterator();
@@ -42,11 +38,7 @@ public class RandomListSwapIterator<Solution_> extends UpcomingSelectionIterator
         Object upcomingLeftValue = leftValueIterator.next();
         Object upcomingRightValue = rightValueIterator.next();
 
-        return new ListSwapMove<>(
-                listVariableDescriptor,
-                inverseVariableSupply.getInverseSingleton(upcomingLeftValue),
-                indexVariableSupply.getIndex(upcomingLeftValue),
-                inverseVariableSupply.getInverseSingleton(upcomingRightValue),
-                indexVariableSupply.getIndex(upcomingRightValue));
+        return OriginalListSwapIterator.buildSwapMove(listVariableStateSupply, listVariableDescriptor,
+                upcomingLeftValue, upcomingRightValue);
     }
 }

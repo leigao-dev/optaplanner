@@ -1,11 +1,15 @@
 package org.optaplanner.core.impl.heuristic.selector.value.decorator;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.heuristic.selector.AbstractDemandEnabledSelector;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.SelectionFilter;
 import org.optaplanner.core.impl.heuristic.selector.common.iterator.UpcomingSelectionIterator;
@@ -19,6 +23,13 @@ public class FilteringValueSelector<Solution_>
 
     public static <Solution_> ValueSelector<Solution_> create(ValueSelector<Solution_> valueSelector,
             List<SelectionFilter<Solution_, Object>> filterList) {
+        if (valueSelector instanceof FilteringValueSelector<Solution_> filteringValueSelector) {
+            // Flatten nested FilteringValueSelector: extract the child and compose filters.
+            List<SelectionFilter<Solution_, Object>> composedFilters = new ArrayList<>(filterList.size() + 1);
+            composedFilters.add(filteringValueSelector.selectionFilter);
+            composedFilters.addAll(filterList);
+            return create(filteringValueSelector.childValueSelector, composedFilters);
+        }
         if (valueSelector instanceof EntityIndependentValueSelector) {
             return new EntityIndependentFilteringValueSelector<>(
                     (EntityIndependentValueSelector<Solution_>) valueSelector,
@@ -26,6 +37,25 @@ public class FilteringValueSelector<Solution_>
         } else {
             return new FilteringValueSelector<>(valueSelector, filterList);
         }
+    }
+
+    public static <Solution_> EntityIndependentValueSelector<Solution_> ofAssigned(
+            EntityIndependentValueSelector<Solution_> valueSelector,
+            Supplier<ListVariableStateSupply<Solution_, Object, Object>> listVariableStateSupplier) {
+        ListVariableDescriptor<Solution_> listVariableDescriptor =
+                (ListVariableDescriptor<Solution_>) valueSelector.getVariableDescriptor();
+        if (!listVariableDescriptor.allowsUnassignedValues()) {
+            return valueSelector;
+        }
+        return (EntityIndependentValueSelector<Solution_>) create(valueSelector, List.of(
+                (scoreDirector, selection) -> {
+                    ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply =
+                            listVariableStateSupplier.get();
+                    if (listVariableStateSupply.getUnassignedCount() == 0) {
+                        return true;
+                    }
+                    return listVariableStateSupply.isAssigned(selection);
+                }));
     }
 
     protected final ValueSelector<Solution_> childValueSelector;

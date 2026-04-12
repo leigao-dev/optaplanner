@@ -7,17 +7,16 @@ import org.optaplanner.core.api.domain.solution.PlanningScore;
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
-import org.optaplanner.core.impl.testdata.domain.valuerange.entityproviding.TestdataEntityProvidingEntity;
 
 @PlanningSolution
 public class TestdataListEntityProvidingSolution {
 
     public static SolutionDescriptor<TestdataListEntityProvidingSolution> buildSolutionDescriptor() {
         return SolutionDescriptor.buildSolutionDescriptor(TestdataListEntityProvidingSolution.class,
-                TestdataListEntityProvidingEntity.class);
+                TestdataListEntityProvidingEntity.class, TestdataListEntityProvidingValue.class);
     }
 
-    private List<TestdataEntityProvidingEntity> entityList;
+    private List<TestdataListEntityProvidingEntity> entityList;
 
     private SimpleScore score;
 
@@ -25,11 +24,11 @@ public class TestdataListEntityProvidingSolution {
     }
 
     @PlanningEntityCollectionProperty
-    public List<TestdataEntityProvidingEntity> getEntityList() {
+    public List<TestdataListEntityProvidingEntity> getEntityList() {
         return entityList;
     }
 
-    public void setEntityList(List<TestdataEntityProvidingEntity> entityList) {
+    public void setEntityList(List<TestdataListEntityProvidingEntity> entityList) {
         this.entityList = entityList;
     }
 

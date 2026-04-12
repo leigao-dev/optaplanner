@@ -3,10 +3,8 @@ package org.optaplanner.core.impl.heuristic.selector.move.generic.list;
 import java.util.Iterator;
 
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableDemand;
-import org.optaplanner.core.impl.domain.variable.index.IndexVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonInverseVariableSupply;
-import org.optaplanner.core.impl.domain.variable.inverserelation.SingletonListInverseVariableDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateDemand;
+import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.domain.variable.supply.SupplyManager;
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.heuristic.selector.move.generic.GenericMoveSelector;
@@ -19,8 +17,7 @@ public class ListSwapMoveSelector<Solution_> extends GenericMoveSelector<Solutio
     private final EntityIndependentValueSelector<Solution_> rightValueSelector;
     private final boolean randomSelection;
 
-    private SingletonInverseVariableSupply inverseVariableSupply;
-    private IndexVariableSupply indexVariableSupply;
+    private ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply;
 
     public ListSwapMoveSelector(
             EntityIndependentValueSelector<Solution_> leftValueSelector,
@@ -42,29 +39,25 @@ public class ListSwapMoveSelector<Solution_> extends GenericMoveSelector<Solutio
         ListVariableDescriptor<Solution_> listVariableDescriptor =
                 (ListVariableDescriptor<Solution_>) leftValueSelector.getVariableDescriptor();
         SupplyManager supplyManager = solverScope.getScoreDirector().getSupplyManager();
-        inverseVariableSupply = supplyManager.demand(new SingletonListInverseVariableDemand<>(listVariableDescriptor));
-        indexVariableSupply = supplyManager.demand(new IndexVariableDemand<>(listVariableDescriptor));
+        listVariableStateSupply = supplyManager.demand(new ListVariableStateDemand<>(listVariableDescriptor));
     }
 
     @Override
     public void solvingEnded(SolverScope<Solution_> solverScope) {
         super.solvingEnded(solverScope);
-        inverseVariableSupply = null;
-        indexVariableSupply = null;
+        listVariableStateSupply = null;
     }
 
     @Override
     public Iterator<Move<Solution_>> iterator() {
         if (randomSelection) {
             return new RandomListSwapIterator<>(
-                    inverseVariableSupply,
-                    indexVariableSupply,
+                    listVariableStateSupply,
                     leftValueSelector,
                     rightValueSelector);
         } else {
             return new OriginalListSwapIterator<>(
-                    inverseVariableSupply,
-                    indexVariableSupply,
+                    listVariableStateSupply,
                     leftValueSelector,
                     rightValueSelector);
         }

@@ -97,6 +97,9 @@ public interface CodeAssertable {
             return () -> convert(subList.getEntity()) + "[" + subList.getFromIndex() + "+" + subList.getLength() + "]";
         } else if (o instanceof ElementRef) {
             ElementRef elementRef = (ElementRef) o;
+            if (elementRef.isUnassigned()) {
+                return () -> "unassigned";
+            }
             return () -> convert(elementRef.getEntity()) + "[" + elementRef.getIndex() + "]";
         } else if (o instanceof SubChain) {
             SubChain subChain = (SubChain) o;

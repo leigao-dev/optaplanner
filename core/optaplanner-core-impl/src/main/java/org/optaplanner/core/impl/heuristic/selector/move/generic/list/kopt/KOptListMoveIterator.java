@@ -2,11 +2,11 @@ package org.optaplanner.core.impl.heuristic.selector.move.generic.list.kopt;
 
 import java.util.Arrays;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
 
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
+import org.optaplanner.core.impl.domain.variable.list.ElementPosition;
 import org.optaplanner.core.impl.domain.variable.list.ListVariableStateSupply;
 import org.optaplanner.core.impl.heuristic.move.Move;
 import org.optaplanner.core.impl.heuristic.move.NoChangeMove;
@@ -68,21 +68,27 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
         return descriptor.getKOptListMove(listVariableDescriptor, listVariableStateSupply);
     }
 
-    private TwoOptListMove<Solution_> pickTwoOptMove() {
+    private Move<Solution_> pickTwoOptMove() {
         @SuppressWarnings("unchecked")
         Iterator<Node_> originIterator = (Iterator<Node_>) originSelector.iterator();
+        if (!originIterator.hasNext()) {
+            return new NoChangeMove<>();
+        }
+        // The inner node may need the outer iterator to select the next value first.
+        Object firstValue = originIterator.next();
 
         @SuppressWarnings("unchecked")
         Iterator<Node_> valueIterator = (Iterator<Node_>) valueSelector.iterator();
-
-        Object firstValue = originIterator.next();
+        if (!valueIterator.hasNext()) {
+            return new NoChangeMove<>();
+        }
         Object secondValue = valueIterator.next();
+        ElementPosition.PositionInList firstPosition = listVariableStateSupply.getElementPosition(firstValue).ensureAssigned();
+        ElementPosition.PositionInList secondPosition = listVariableStateSupply.getElementPosition(secondValue)
+                .ensureAssigned();
 
-        Object firstEntity = listVariableStateSupply.getInverseSingleton(firstValue);
-        Object secondEntity = listVariableStateSupply.getInverseSingleton(secondValue);
-
-        return new TwoOptListMove<>(listVariableDescriptor, firstEntity, secondEntity,
-                listVariableStateSupply.getIndex(firstValue), listVariableStateSupply.getIndex(secondValue));
+        return new TwoOptListMove<>(listVariableDescriptor, firstPosition.entity(), secondPosition.entity(),
+                firstPosition.index(), secondPosition.index());
     }
 
     @SuppressWarnings("unchecked")
@@ -92,8 +98,7 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
         return (Iterator<Node_>) pickedEntityIndexStream
                 .mapToObj(index -> {
                     Object entity = entityOrderInfo.entities[index];
-                    List<Object> listVariable = listVariableDescriptor.getListVariable(entity);
-                    return listVariable.get(workingRandom.nextInt(listVariable.size()));
+                    return listVariableDescriptor.getRandomUnpinnedElement(entity, workingRandom);
                 }).iterator();
     }
 
@@ -102,13 +107,25 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
         // The code in the paper used 1-index arrays
         Node_[] pickedValues = (Node_[]) new Object[2 * k + 1];
         Iterator<Node_> originIterator = (Iterator<Node_>) originSelector.iterator();
+        if (!originIterator.hasNext()) {
+            return null;
+        }
 
         pickedValues[1] = originIterator.next();
+        if (pickedValues[1] == null) {
+            return null;
+        }
         int remainingAttempts = 20;
         while (remainingAttempts > 0
-                && listVariableDescriptor.getListSize(listVariableStateSupply.getInverseSingleton(pickedValues[1])) < 2) {
-            pickedValues[1] = originIterator.next();
-            remainingAttempts--;
+                && listVariableDescriptor
+                        .getUnpinnedSubListSize(listVariableStateSupply.getInverseSingleton(pickedValues[1])) < 2) {
+            do {
+                if (!originIterator.hasNext()) {
+                    return null;
+                }
+                pickedValues[1] = originIterator.next();
+                remainingAttempts--;
+            } while (pickedValues[1] == null);
         }
 
         if (remainingAttempts == 0) {
@@ -139,7 +156,10 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
 
         int remainingAttempts = (k - pickedSoFar + 3) * 2;
         while (remainingAttempts > 0) {
-            nextRemovedEdgePoint = valueIterator.next();
+            nextRemovedEdgePoint = getNextNodeOrNull(valueIterator);
+            if (nextRemovedEdgePoint == null) {
+                return null;
+            }
             EntityOrderInfo newEntityOrderInfo =
                     entityOrderInfo.withNewNode(nextRemovedEdgePoint, listVariableStateSupply);
             while (nextRemovedEdgePoint == getNodePredecessor(newEntityOrderInfo, previousRemovedEdgeEndpoint) ||
@@ -154,7 +174,10 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
                 if (remainingAttempts == 0) {
                     return null;
                 }
-                nextRemovedEdgePoint = valueIterator.next();
+                nextRemovedEdgePoint = getNextNodeOrNull(valueIterator);
+                if (nextRemovedEdgePoint == null) {
+                    return null;
+                }
                 newEntityOrderInfo =
                         entityOrderInfo.withNewNode(nextRemovedEdgePoint, listVariableStateSupply);
                 remainingAttempts--;
@@ -209,6 +232,13 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
             }
         }
         return null;
+    }
+
+    private Node_ getNextNodeOrNull(Iterator<Node_> iterator) {
+        if (!iterator.hasNext()) {
+            return null;
+        }
+        return iterator.next();
     }
 
     KOptDescriptor<Node_> patchCycles(KOptDescriptor<Node_> descriptor, EntityOrderInfo entityOrderInfo,
@@ -361,10 +391,12 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
     }
 
     private int getSegmentSize(EntityOrderInfo entityOrderInfo, Object from, Object to) {
-        int startEntityIndex = entityOrderInfo.entityToEntityIndex.get(listVariableStateSupply.getInverseSingleton(from));
-        int endEntityIndex = entityOrderInfo.entityToEntityIndex.get(listVariableStateSupply.getInverseSingleton(to));
-        int startIndex = entityOrderInfo.offsets[startEntityIndex] + listVariableStateSupply.getIndex(from);
-        int endIndex = entityOrderInfo.offsets[endEntityIndex] + listVariableStateSupply.getIndex(to);
+        ElementPosition.PositionInList startPosition = listVariableStateSupply.getElementPosition(from).ensureAssigned();
+        ElementPosition.PositionInList endPosition = listVariableStateSupply.getElementPosition(to).ensureAssigned();
+        int startEntityIndex = entityOrderInfo.entityToEntityIndex.get(startPosition.entity());
+        int endEntityIndex = entityOrderInfo.entityToEntityIndex.get(endPosition.entity());
+        int startIndex = entityOrderInfo.offsets[startEntityIndex] + startPosition.index();
+        int endIndex = entityOrderInfo.offsets[endEntityIndex] + endPosition.index();
 
         if (startIndex <= endIndex) {
             return endIndex - startIndex;
@@ -398,9 +430,14 @@ final class KOptListMoveIterator<Solution_, Node_> extends UpcomingSelectionIter
     }
 
     private boolean isNodeEndpointOfList(Object node) {
-        int index = listVariableStateSupply.getIndex(node);
-        int size = listVariableDescriptor.getListSize(listVariableStateSupply.getInverseSingleton(node));
-        return index == 0 || (index == size - 1);
+        ElementPosition.PositionInList elementPosition = listVariableStateSupply.getElementPosition(node).ensureAssigned();
+        int index = elementPosition.index();
+        int firstUnpinnedIndex = listVariableDescriptor.getFirstUnpinnedIndex(elementPosition.entity());
+        if (index == firstUnpinnedIndex) {
+            return true;
+        }
+        int size = listVariableDescriptor.getListSize(elementPosition.entity());
+        return index == size - 1;
     }
 
     private Node_ getNodeSuccessor(EntityOrderInfo entityOrderInfo, Node_ node) {

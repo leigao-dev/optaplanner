@@ -2,7 +2,6 @@ package org.optaplanner.core.impl.heuristic.selector.list;
 
 import java.util.Collections;
 import java.util.Iterator;
-import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Spliterators;
 import java.util.stream.Stream;
@@ -17,7 +16,7 @@ import org.optaplanner.core.impl.domain.variable.supply.SupplyManager;
 import org.optaplanner.core.impl.heuristic.selector.AbstractSelector;
 import org.optaplanner.core.impl.heuristic.selector.entity.EntitySelector;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
-import org.optaplanner.core.impl.solver.random.RandomUtils;
+import org.optaplanner.core.impl.heuristic.selector.value.decorator.FilteringValueSelector;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
 
 /**
@@ -38,6 +37,7 @@ import org.optaplanner.core.impl.solver.scope.SolverScope;
 public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solution_>
         implements DestinationSelector<Solution_> {
 
+    private final ListVariableDescriptor<Solution_> listVariableDescriptor;
     private final EntitySelector<Solution_> entitySelector;
     private final EntityIndependentValueSelector<Solution_> valueSelector;
     private final boolean randomSelection;
@@ -48,12 +48,18 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
             EntitySelector<Solution_> entitySelector,
             EntityIndependentValueSelector<Solution_> valueSelector,
             boolean randomSelection) {
+        this.listVariableDescriptor = (ListVariableDescriptor<Solution_>) valueSelector.getVariableDescriptor();
         this.entitySelector = entitySelector;
-        this.valueSelector = valueSelector;
+        this.valueSelector = FilteringValueSelector.ofAssigned(valueSelector, this::getListVariableStateSupply);
         this.randomSelection = randomSelection;
 
         phaseLifecycleSupport.addEventListener(entitySelector);
         phaseLifecycleSupport.addEventListener(valueSelector);
+    }
+
+    private ListVariableStateSupply<Solution_, Object, Object> getListVariableStateSupply() {
+        return Objects.requireNonNull(listVariableStateSupply,
+                "Impossible state: The listVariableStateSupply is not initialized yet.");
     }
 
     @Override
@@ -76,77 +82,33 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
         if (entitySelector.getSize() == 0) {
             return 0;
         }
-        ListVariableDescriptor<Solution_> listVariableDescriptor = getVariableDescriptor();
-        if (listVariableDescriptor.allowsUnassignedValues()) {
-            // Subtract unassigned elements from value selector size
-            long valueSize = Math.max(0, valueSelector.getSize() - listVariableStateSupply.getUnassignedCount());
-            return entitySelector.getSize() + valueSize;
-        }
-        return entitySelector.getSize() + valueSelector.getSize();
+        long totalValueSize = valueSelector.getSize()
+                - (listVariableDescriptor.allowsUnassignedValues() ? listVariableStateSupply.getUnassignedCount() : 0);
+        totalValueSize = Math.max(0L, totalValueSize);
+        return entitySelector.getSize() + totalValueSize + (listVariableDescriptor.allowsUnassignedValues() ? 1 : 0);
     }
 
     @Override
     public Iterator<ElementRef> iterator() {
-        ListVariableDescriptor<Solution_> listVariableDescriptor = getVariableDescriptor();
         boolean allowsUnassignedValues = listVariableDescriptor.allowsUnassignedValues();
 
         if (randomSelection) {
-            long entitySize = entitySelector.getSize();
-            long valueSize = allowsUnassignedValues
-                    ? Math.max(0, valueSelector.getSize() - listVariableStateSupply.getUnassignedCount())
-                    : valueSelector.getSize();
-            long totalSize = Math.addExact(entitySize, valueSize);
-
-            Iterator<Object> entityIterator = entitySelector.iterator();
-            Iterator<Object> valueIterator = valueSelector.iterator();
-
-            return new Iterator<>() {
-                @Override
-                public boolean hasNext() {
-                    // The valueSelector's hasNext() is insignificant. The next random destination exists if and only if
-                    // there is a next entity.
-                    return entityIterator.hasNext();
-                }
-
-                @Override
-                public ElementRef next() {
-                    if (RandomUtils.nextLong(workingRandom, totalSize) < entitySize) {
-                        Object entity = entityIterator.next();
-                        int destinationIndex = listVariableDescriptor.getFirstUnpinnedIndex(entity);
-                        return ElementRef.of(entity, destinationIndex);
-                    }
-                    // Value selection path
-                    if (!valueIterator.hasNext()) {
-                        // No more values available (can happen with pinning filtering).
-                        // Fallback to selecting a random entity destination.
-                        if (!entityIterator.hasNext()) {
-                            throw new NoSuchElementException();
-                        }
-                        Object entity = entityIterator.next();
-                        int unpinnedSize = listVariableDescriptor.getUnpinnedSubListSize(entity);
-                        if (unpinnedSize == 0) {
-                            // Only the last destination remains.
-                            return ElementRef.of(entity, listVariableDescriptor.getListSize(entity));
-                        } else {
-                            int randomIndex = workingRandom.nextInt(unpinnedSize + 1);
-                            return ElementRef.of(entity, listVariableDescriptor.getFirstUnpinnedIndex(entity) + randomIndex);
-                        }
-                    }
-                    Object value = valueIterator.next();
-                    ElementPosition pos = listVariableStateSupply.getElementPosition(value);
-                    if (pos instanceof ElementPosition.UnassignedElement) {
-                        // Skip unassigned values - fallback to entity selection
-                        if (!entityIterator.hasNext()) {
-                            throw new NoSuchElementException();
-                        }
-                        Object entity = entityIterator.next();
-                        int destinationIndex = listVariableDescriptor.getFirstUnpinnedIndex(entity);
-                        return ElementRef.of(entity, destinationIndex);
-                    }
-                    ElementPosition.PositionInList positionInList = (ElementPosition.PositionInList) pos;
-                    return ElementRef.of(positionInList.entity(), positionInList.index() + 1);
-                }
-            };
+            long totalValueSize = valueSelector.getSize()
+                    - (allowsUnassignedValues ? listVariableStateSupply.getUnassignedCount() : 0);
+            totalValueSize = Math.max(0L, totalValueSize);
+            long totalSize = Math.addExact(entitySelector.getSize(), totalValueSize);
+            boolean maybeMovableValues = allowsUnassignedValues && totalValueSize > 0;
+            if (totalSize == 0) {
+                return Collections.emptyIterator();
+            }
+            return new ElementRefRandomIterator<>(
+                    listVariableStateSupply,
+                    entitySelector,
+                    valueSelector,
+                    workingRandom,
+                    totalSize,
+                    allowsUnassignedValues,
+                    maybeMovableValues);
         } else {
             if (entitySelector.getSize() == 0) {
                 return Collections.emptyIterator();
@@ -157,18 +119,13 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
                         int destinationIndex = listVariableDescriptor.getFirstUnpinnedIndex(entity);
                         return ElementRef.of(entity, destinationIndex);
                     });
-            // Value selector guarantees only unpinned values
+            // Value selector guarantees only assigned, unpinned values.
             Stream<ElementRef> valueStream = StreamSupport.stream(valueSelector.spliterator(), false)
                     .map(value -> {
-                        ElementPosition pos = listVariableStateSupply.getElementPosition(value);
-                        if (pos instanceof ElementPosition.UnassignedElement) {
-                            // Skip unassigned values
-                            return null;
-                        }
-                        ElementPosition.PositionInList positionInList = (ElementPosition.PositionInList) pos;
+                        ElementPosition.PositionInList positionInList =
+                                listVariableStateSupply.getElementPosition(value).ensureAssigned();
                         return ElementRef.of(positionInList.entity(), positionInList.index() + 1);
-                    })
-                    .filter(Objects::nonNull);
+                    });
 
             if (allowsUnassignedValues) {
                 // Add unassigned option at the end
@@ -193,7 +150,7 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
     }
 
     public ListVariableDescriptor<Solution_> getVariableDescriptor() {
-        return (ListVariableDescriptor<Solution_>) valueSelector.getVariableDescriptor();
+        return listVariableDescriptor;
     }
 
     public EntityDescriptor<Solution_> getEntityDescriptor() {
