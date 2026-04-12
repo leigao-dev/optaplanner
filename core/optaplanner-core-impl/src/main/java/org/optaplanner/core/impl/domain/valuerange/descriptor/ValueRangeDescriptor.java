@@ -1,6 +1,7 @@
 package org.optaplanner.core.impl.domain.valuerange.descriptor;
 
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
+import org.optaplanner.core.api.domain.valuerange.CountableValueRange;
 import org.optaplanner.core.api.domain.valuerange.ValueRange;
 import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 
@@ -41,5 +42,21 @@ public interface ValueRangeDescriptor<Solution_> {
      * @return never null
      */
     ValueRange<?> extractValueRange(Solution_ solution, Object entity);
+
+    /**
+     * Extracts all values from all entities into a single composite value range.
+     * This is used for entity-provided value ranges where each entity has its own set of possible values.
+     * <p>
+     * The default implementation throws {@link UnsupportedOperationException}.
+     * Entity-independent descriptors should override this method.
+     *
+     * @param solution never null
+     * @return never null, a {@link CountableValueRange} containing all values from all entities
+     * @throws UnsupportedOperationException if this descriptor does not support entity-provided value ranges
+     */
+    default CountableValueRange<?> extractAllValues(Solution_ solution) {
+        throw new UnsupportedOperationException(
+                "extractAllValues is not supported by " + getClass().getSimpleName());
+    }
 
 }
