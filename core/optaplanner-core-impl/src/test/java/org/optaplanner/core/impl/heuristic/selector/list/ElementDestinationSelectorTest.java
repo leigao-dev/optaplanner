@@ -1,15 +1,25 @@
 package org.optaplanner.core.impl.heuristic.selector.list;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.optaplanner.core.api.solver.SolutionManager.updateShadowVariables;
+import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockReplayingValueSelector;
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.phaseStarted;
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.solvingStarted;
 import static org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.stepStarted;
+import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.getEntityRangeListVariableDescriptor;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.getListVariableDescriptor;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.getPinnedAllowsUnassignedvaluesListVariableDescriptor;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockEntityIndependentValueSelector;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockEntitySelector;
+import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockIterableFromEntityPropertyValueSelector;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockIterableValueSelector;
 import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockNeverEndingEntityIndependentValueSelector;
+import static org.optaplanner.core.impl.testdata.domain.list.TestdataListUtils.mockUpcomingSelectionIterator;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertAllCodesOfIterableSelector;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertAllCodesOfIterator;
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertCodesOfNeverEndingIterableSelector;
@@ -21,9 +31,9 @@ import static org.optaplanner.core.impl.testdata.util.PlannerTestUtils.mockScore
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Random;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.domain.entity.PlanningEntity;
 import org.optaplanner.core.api.domain.solution.PlanningEntityCollectionProperty;
@@ -35,15 +45,23 @@ import org.optaplanner.core.api.domain.variable.PlanningListVariable;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.config.heuristic.selector.common.SelectionCacheType;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import org.optaplanner.core.impl.heuristic.selector.common.decorator.SelectionFilter;
+import org.optaplanner.core.impl.heuristic.selector.common.iterator.UpcomingSelectionIterator;
 import org.optaplanner.core.impl.heuristic.selector.entity.EntitySelector;
 import org.optaplanner.core.impl.heuristic.selector.entity.FromSolutionEntitySelector;
+import org.optaplanner.core.impl.heuristic.selector.entity.decorator.FilteringEntityByValueSelector;
+import org.optaplanner.core.impl.heuristic.selector.entity.decorator.FilteringEntitySelector;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
+import org.optaplanner.core.impl.heuristic.selector.value.decorator.FilteringValueRangeSelector;
+import org.optaplanner.core.impl.heuristic.selector.value.mimic.ManualValueMimicRecorder;
+import org.optaplanner.core.impl.heuristic.selector.value.mimic.MimicReplayingValueSelector;
 import org.optaplanner.core.impl.localsearch.scope.LocalSearchPhaseScope;
 import org.optaplanner.core.impl.phase.scope.AbstractPhaseScope;
 import org.optaplanner.core.impl.phase.scope.AbstractStepScope;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
 import org.optaplanner.core.impl.testdata.domain.TestdataObject;
+import org.optaplanner.core.impl.testdata.domain.TestdataValue;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListEntity;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListSolution;
 import org.optaplanner.core.impl.testdata.domain.list.TestdataListValue;
@@ -53,6 +71,11 @@ import org.optaplanner.core.impl.testdata.domain.list.pinned.TestdataPinnedWithI
 import org.optaplanner.core.impl.testdata.domain.list.pinned.unassigned.TestdataPinnedUnassignedValuesListEntity;
 import org.optaplanner.core.impl.testdata.domain.list.pinned.unassigned.TestdataPinnedUnassignedValuesListSolution;
 import org.optaplanner.core.impl.testdata.domain.list.pinned.unassigned.TestdataPinnedUnassignedValuesListValue;
+import org.optaplanner.core.impl.testdata.domain.list.valuerange.TestdataListEntityProvidingEntity;
+import org.optaplanner.core.impl.testdata.domain.list.valuerange.TestdataListEntityProvidingSolution;
+import org.optaplanner.core.impl.testdata.domain.list.valuerange.TestdataListEntityProvidingValue;
+import org.optaplanner.core.impl.testdata.domain.list.valuerange.unassignedvar.pinned.TestdataListUnassignedPinnedEntityProvidingEntity;
+import org.optaplanner.core.impl.testdata.domain.list.valuerange.unassignedvar.pinned.TestdataListUnassignedPinnedEntityProvidingSolution;
 import org.optaplanner.core.impl.testutil.TestRandom;
 
 class ElementDestinationSelectorTest {
@@ -453,52 +476,267 @@ class ElementDestinationSelectorTest {
     }
 
     @Test
-    @Disabled("OptaPlanner does not have FilteringEntityByValueSelector required by this Timefold test")
     void originalWithEntityValueRange() {
-        // This test is migrated from Timefold's ElementDestinationSelectorTest.originalWithEntityValueRange().
-        // It cannot be enabled because OptaPlanner does not have FilteringEntityByValueSelector,
-        // which is required to filter entities by value reachability in entity-provided value range scenarios.
+        TestdataListEntityProvidingValue v1 = new TestdataListEntityProvidingValue("V1");
+        TestdataListEntityProvidingValue v2 = new TestdataListEntityProvidingValue("V2");
+        TestdataListEntityProvidingValue v3 = new TestdataListEntityProvidingValue("V3");
+        TestdataListEntityProvidingValue v4 = new TestdataListEntityProvidingValue("V4");
+        TestdataListEntityProvidingValue v5 = new TestdataListEntityProvidingValue("V5");
+        TestdataListEntityProvidingEntity a = new TestdataListEntityProvidingEntity("A", List.of(v1, v2), List.of(v1, v2));
+        TestdataListEntityProvidingEntity b = new TestdataListEntityProvidingEntity("B", List.of(v2, v3), List.of(v3));
+        TestdataListEntityProvidingEntity c = new TestdataListEntityProvidingEntity("C", List.of(v3, v4, v5), List.of(v4, v5));
+        TestdataListEntityProvidingSolution solution = new TestdataListEntityProvidingSolution();
+        solution.setEntityList(List.of(a, b, c));
+
+        InnerScoreDirector<TestdataListEntityProvidingSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataListEntityProvidingSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        EntitySelector<TestdataListEntityProvidingSolution> entitySelector =
+                org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockEntitySelector(
+                        TestdataListEntityProvidingEntity.buildEntityDescriptor(), a, b, c);
+
+        // V1 is only reachable by A
+        EntityIndependentValueSelector<TestdataListEntityProvidingSolution> valueSelector =
+                mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v1);
+        FilteringEntityByValueSelector<TestdataListEntityProvidingSolution> selector =
+                new FilteringEntityByValueSelector<>(entitySelector, valueSelector, false, false);
+        SolverScope<TestdataListEntityProvidingSolution> solverScope = solvingStarted(selector, scoreDirector);
+        phaseStarted(selector, solverScope);
+        assertAllCodesOfIterator(selector.listIterator(), "A");
+
+        // V2 is reachable by A and B
+        valueSelector = mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v2);
+        selector = new FilteringEntityByValueSelector<>(entitySelector, valueSelector, false, false);
+        solverScope = solvingStarted(selector, scoreDirector);
+        phaseStarted(selector, solverScope);
+        assertAllCodesOfIterator(selector.listIterator(), "A", "B");
+
+        // V3 is reachable by B and C
+        valueSelector = mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v3);
+        selector = new FilteringEntityByValueSelector<>(entitySelector, valueSelector, false, false);
+        solverScope = solvingStarted(selector, scoreDirector);
+        phaseStarted(selector, solverScope);
+        assertAllCodesOfIterator(selector.listIterator(), "B", "C");
+
+        // V4 is only reachable by C
+        valueSelector = mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v4);
+        selector = new FilteringEntityByValueSelector<>(entitySelector, valueSelector, false, false);
+        solverScope = solvingStarted(selector, scoreDirector);
+        phaseStarted(selector, solverScope);
+        assertAllCodesOfIterator(selector.listIterator(), "C");
+
+        // V5 is only reachable by C
+        valueSelector = mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v5);
+        selector = new FilteringEntityByValueSelector<>(entitySelector, valueSelector, false, false);
+        solverScope = solvingStarted(selector, scoreDirector);
+        phaseStarted(selector, solverScope);
+        assertAllCodesOfIterator(selector.listIterator(), "C");
+
+        // Getting the previous element
+        valueSelector = mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v3);
+        selector = new FilteringEntityByValueSelector<>(entitySelector, valueSelector, false, false);
+        solverScope = solvingStarted(selector, scoreDirector);
+        phaseStarted(selector, solverScope);
+        java.util.ListIterator<Object> listIterator = selector.listIterator();
+        assertThat(listIterator.hasNext()).isTrue();
+        assertThat(listIterator.next()).isSameAs(b);
+        assertThat(listIterator.hasNext()).isTrue();
+        assertThat(listIterator.next()).isSameAs(c);
+        assertThat(listIterator.hasNext()).isFalse();
+        assertThat(listIterator.hasPrevious()).isTrue();
+        assertThat(listIterator.previous()).isSameAs(c);
+        assertThat(listIterator.hasPrevious()).isTrue();
+        assertThat(listIterator.previous()).isSameAs(b);
     }
 
     @Test
-    @Disabled("OptaPlanner ElementDestinationSelector lacks the 5-arg constructor with replayingValueSelector "
-            + "required by this Timefold test")
     void discardOldValues() {
-        // This test is migrated from Timefold's ElementDestinationSelectorTest.discardOldValues().
-        // It cannot be enabled because OptaPlanner's ElementDestinationSelector only has a 3-arg constructor
-        // (entitySelector, valueSelector, randomSelection), while this test requires the 5-arg constructor
-        // (entitySelector, replayingValueSelector, valueSelector, randomSelection, isExhaustiveSearch).
+        TestdataListEntityProvidingValue v1 = new TestdataListEntityProvidingValue("V1");
+        TestdataListEntityProvidingValue v2 = new TestdataListEntityProvidingValue("V2");
+        TestdataListEntityProvidingValue v3 = new TestdataListEntityProvidingValue("V3");
+        TestdataListEntityProvidingValue v4 = new TestdataListEntityProvidingValue("V4");
+        TestdataListEntityProvidingValue v5 = new TestdataListEntityProvidingValue("V5");
+        TestdataListEntityProvidingEntity a = new TestdataListEntityProvidingEntity("A", List.of(v1, v2), List.of(v1, v2));
+        TestdataListEntityProvidingEntity b = new TestdataListEntityProvidingEntity("B", List.of(v2, v3), List.of(v3));
+        TestdataListEntityProvidingEntity c = new TestdataListEntityProvidingEntity("C", List.of(v3, v4, v5), List.of(v4, v5));
+        TestdataListEntityProvidingSolution solution = new TestdataListEntityProvidingSolution();
+        solution.setEntityList(List.of(a, b, c));
+
+        InnerScoreDirector<TestdataListEntityProvidingSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataListEntityProvidingSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        EntitySelector<TestdataListEntityProvidingSolution> entitySelector =
+                org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockEntitySelector(
+                        TestdataListEntityProvidingEntity.buildEntityDescriptor(), a, b, c);
+        UpcomingSelectionIterator<Object> entityIterator = mock(UpcomingSelectionIterator.class);
+        doReturn(entityIterator).when(entitySelector).iterator();
+        doReturn(a).when(entityIterator).next();
+        doReturn(true, true, false).when(entityIterator).hasNext();
+        EntityIndependentValueSelector<TestdataListEntityProvidingSolution> valueSelector =
+                mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v3, v3);
+        EntityIndependentValueSelector<TestdataListEntityProvidingSolution> replayingValueSelector =
+                mockReplayingValueSelector(TestdataListEntityProvidingEntity.buildVariableDescriptorForValueList(), v1, v3);
+
+        ElementDestinationSelector<TestdataListEntityProvidingSolution> selector =
+                new ElementDestinationSelector<>(entitySelector, replayingValueSelector, valueSelector, true, false);
+
+        TestRandom random = new TestRandom(5, 5, 5, 5);
+
+        solvingStarted(selector, scoreDirector, random);
+        assertAllCodesOfIterator(selector.iterator(), "B[1]", "B[1]");
+
+        // Even using only the value selector,
+        // the entity iterator must discard the previous entity during the hasNext() calls
+        verify(entityIterator, times(1)).discardUpcomingSelection();
     }
 
     @Test
-    @Disabled("OptaPlanner ElementDestinationSelector lacks the 5-arg constructor with replayingValueSelector "
-            + "required by this Timefold test")
     void discardOldValuesAndResetState() {
-        // This test is migrated from Timefold's ElementDestinationSelectorTest.discardOldValuesAndResetState().
-        // It cannot be enabled because OptaPlanner's ElementDestinationSelector only has a 3-arg constructor
-        // (entitySelector, valueSelector, randomSelection), while this test requires the 5-arg constructor
-        // (entitySelector, replayingValueSelector, valueSelector, randomSelection, isExhaustiveSearch).
+        TestdataListEntityProvidingValue v1 = new TestdataListEntityProvidingValue("V1");
+        TestdataListEntityProvidingValue v2 = new TestdataListEntityProvidingValue("V2");
+        TestdataListEntityProvidingEntity a = new TestdataListEntityProvidingEntity("A", List.of(), List.of());
+        TestdataListEntityProvidingSolution solution = new TestdataListEntityProvidingSolution();
+        solution.setEntityList(List.of(a));
+
+        InnerScoreDirector<TestdataListEntityProvidingSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataListEntityProvidingSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        EntitySelector<TestdataListEntityProvidingSolution> entitySelector =
+                org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockEntitySelector(
+                        TestdataListEntityProvidingEntity.buildEntityDescriptor(), a);
+        UpcomingSelectionIterator<Object> entityIterator = mockUpcomingSelectionIterator(a, null, a);
+        doReturn(entityIterator).when(entitySelector).iterator();
+        EntityIndependentValueSelector<TestdataListEntityProvidingSolution> valueSelector =
+                mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v1);
+        EntityIndependentValueSelector<TestdataListEntityProvidingSolution> replayingValueSelector =
+                mockReplayingValueSelector(TestdataListEntityProvidingEntity.buildVariableDescriptorForValueList(), v1, v1, v2);
+
+        ElementDestinationSelector<TestdataListEntityProvidingSolution> selector =
+                new ElementDestinationSelector<>(entitySelector, replayingValueSelector, valueSelector, true, false);
+
+        TestRandom random = new TestRandom(0, 0);
+        solvingStarted(selector, scoreDirector, random);
+        java.util.Iterator<ElementRef> iterator = selector.iterator();
+
+        // entityIterator returns a
+        assertThat(iterator.hasNext()).isTrue();
+        assertThat(iterator.next()).isNotNull();
+
+        // entityIterator gets null and call noUpcomingSelection
+        assertThat(iterator.hasNext()).isFalse();
+        assertThatCode(iterator::next).isInstanceOf(NoSuchElementException.class);
+
+        // replayingValueSelector returns v2, discardUpcomingSelection is called, and entityIterator returns a again
+        assertThat(iterator.hasNext()).isTrue();
+        assertThat(iterator.next()).isNotNull();
+
+        // iterator exhausted again
+        assertThat(iterator.hasNext()).isFalse();
+        assertThatCode(iterator::next).isInstanceOf(NoSuchElementException.class);
     }
 
     @Test
-    @Disabled("OptaPlanner lacks FilteringValueRangeSelector, IterableFromEntityPropertyValueSelector, "
-            + "and FilteringEntityByValueSelector required by this Timefold test")
     void randomWithEntityValueRange() {
-        // This test is migrated from Timefold's ElementDestinationSelectorTest.randomWithEntityValueRange().
-        // It cannot be enabled because OptaPlanner does not have:
-        // - FilteringValueRangeSelector
-        // - IterableFromEntityPropertyValueSelector
-        // - FilteringEntityByValueSelector
+        TestdataListEntityProvidingValue v1 = new TestdataListEntityProvidingValue("V1");
+        TestdataListEntityProvidingValue v2 = new TestdataListEntityProvidingValue("V2");
+        TestdataListEntityProvidingValue v3 = new TestdataListEntityProvidingValue("V3");
+        TestdataListEntityProvidingValue v4 = new TestdataListEntityProvidingValue("V4");
+        TestdataListEntityProvidingValue v5 = new TestdataListEntityProvidingValue("V5");
+        TestdataListEntityProvidingEntity a = new TestdataListEntityProvidingEntity("A", List.of(v1, v2), List.of(v1, v2));
+        TestdataListEntityProvidingEntity b = new TestdataListEntityProvidingEntity("B", List.of(v2, v3), List.of(v3));
+        TestdataListEntityProvidingEntity c = new TestdataListEntityProvidingEntity("C", List.of(v3, v4, v5), List.of(v4, v5));
+        TestdataListEntityProvidingSolution solution = new TestdataListEntityProvidingSolution();
+        solution.setEntityList(List.of(a, b, c));
+
+        InnerScoreDirector<TestdataListEntityProvidingSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataListEntityProvidingSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        // select C for V3 and first unpinned pos C[0]
+        EntityIndependentValueSelector<TestdataListEntityProvidingSolution> valueSelector =
+                mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v3);
+        var filteringValueRangeSelector = mockIterableFromEntityPropertyValueSelector(valueSelector, true);
+        EntityIndependentValueSelector<TestdataListEntityProvidingSolution> replayingValueSelector =
+                mockIterableValueSelector(getEntityRangeListVariableDescriptor(scoreDirector), v3);
+        EntitySelector<TestdataListEntityProvidingSolution> entitySelector =
+                org.optaplanner.core.impl.heuristic.selector.SelectorTestUtils.mockEntitySelector(
+                        TestdataListEntityProvidingEntity.buildEntityDescriptor(), a, b, c);
+        checkEntityValueRange(
+                new FilteringEntityByValueSelector<>(entitySelector, valueSelector, true, false),
+                new FilteringValueRangeSelector<>(filteringValueRangeSelector, replayingValueSelector, true, false),
+                scoreDirector, new TestRandom(1, 1, 1), "C[0]");
     }
 
     @Test
-    @Disabled("OptaPlanner ElementDestinationSelector lacks the 5-arg constructor with replayingValueSelector "
-            + "and isExhaustiveSearch, and lacks FilteringEntityByValueSelector required by this Timefold test")
     void refreshReachableEntities() {
-        // This test is migrated from Timefold's ElementDestinationSelectorTest.refreshReachableEntities().
-        // It cannot be enabled because:
-        // - OptaPlanner's ElementDestinationSelector only has a 3-arg constructor (entitySelector, valueSelector, randomSelection)
-        // - OptaPlanner does not have FilteringEntityByValueSelector
+        TestdataValue v1 = new TestdataValue("1");
+        TestdataValue v2 = new TestdataValue("2");
+        TestdataListUnassignedPinnedEntityProvidingEntity a =
+                new TestdataListUnassignedPinnedEntityProvidingEntity("A", List.of(v1));
+        TestdataListUnassignedPinnedEntityProvidingEntity b =
+                new TestdataListUnassignedPinnedEntityProvidingEntity("B", List.of(v2));
+        a.setPinned(true);
+        a.setValueList(List.of(v1));
+        b.setValueList(List.of(v2));
+        TestdataListUnassignedPinnedEntityProvidingSolution solution =
+                new TestdataListUnassignedPinnedEntityProvidingSolution();
+        solution.setEntityList(List.of(a, b));
+        updateShadowVariables(solution);
+
+        InnerScoreDirector<TestdataListUnassignedPinnedEntityProvidingSolution, SimpleScore> scoreDirector =
+                mockScoreDirector(TestdataListUnassignedPinnedEntityProvidingSolution.buildSolutionDescriptor());
+        scoreDirector.setWorkingSolution(solution);
+
+        org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor<TestdataListUnassignedPinnedEntityProvidingSolution> listVariableDescriptor =
+                TestdataListUnassignedPinnedEntityProvidingEntity.buildVariableDescriptorForValueList();
+        EntityIndependentValueSelector<TestdataListUnassignedPinnedEntityProvidingSolution> iterableValueSelector =
+                mockIterableValueSelector(listVariableDescriptor, v1, v2);
+        ManualValueMimicRecorder<TestdataListUnassignedPinnedEntityProvidingSolution> mimicRecorder =
+                new ManualValueMimicRecorder<>(iterableValueSelector);
+        MimicReplayingValueSelector<TestdataListUnassignedPinnedEntityProvidingSolution> replayingValueSelector =
+                new MimicReplayingValueSelector<>(mimicRecorder);
+
+        org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor<TestdataListUnassignedPinnedEntityProvidingSolution> entityDescriptor =
+                TestdataListUnassignedPinnedEntityProvidingEntity.buildEntityDescriptor();
+        EntitySelector<TestdataListUnassignedPinnedEntityProvidingSolution> entitySelector =
+                new FromSolutionEntitySelector<>(entityDescriptor, SelectionCacheType.PHASE, true);
+        FilteringEntityByValueSelector<TestdataListUnassignedPinnedEntityProvidingSolution> filteringEntity =
+                new FilteringEntityByValueSelector<>(entitySelector, replayingValueSelector, true, false);
+        SelectionFilter<TestdataListUnassignedPinnedEntityProvidingSolution, Object> pinningFilter =
+                entityDescriptor.getEffectiveMovableEntitySelectionFilter();
+        EntitySelector<TestdataListUnassignedPinnedEntityProvidingSolution> nonPinnedEntitySelector =
+                FilteringEntitySelector.of(filteringEntity, pinningFilter);
+
+        ElementDestinationSelector<TestdataListUnassignedPinnedEntityProvidingSolution> selector =
+                new ElementDestinationSelector<>(nonPinnedEntitySelector, replayingValueSelector, iterableValueSelector, true,
+                        false);
+
+        TestRandom random = new TestRandom(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
+        SolverScope<TestdataListUnassignedPinnedEntityProvidingSolution> solverScope =
+                solvingStarted(selector, scoreDirector, random);
+        phaseStarted(selector, solverScope);
+        java.util.Iterator<ElementRef> iterator = selector.iterator();
+
+        mimicRecorder.setRecordedValue(v1);
+        assertThat(iterator.hasNext()).isTrue();
+        assertThat(iterator.next()).isEqualTo(ElementRef.unassigned());
+
+        mimicRecorder.setRecordedValue(v2);
+        assertThat(iterator.hasNext()).isTrue();
+        ElementRef elementRef = iterator.next();
+        assertThat(elementRef).isNotNull();
+    }
+
+    private void checkEntityValueRange(FilteringEntityByValueSelector<TestdataListEntityProvidingSolution> entitySelector,
+            FilteringValueRangeSelector<TestdataListEntityProvidingSolution> valueSelector,
+            InnerScoreDirector<TestdataListEntityProvidingSolution, ?> scoreDirector, TestRandom random, String code) {
+        ElementDestinationSelector<TestdataListEntityProvidingSolution> selector =
+                new ElementDestinationSelector<>(entitySelector, valueSelector, true);
+        solvingStarted(selector, scoreDirector, random);
+        assertCodesOfNeverEndingIterator(selector.iterator(), code);
     }
 
     private static

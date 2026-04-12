@@ -19,14 +19,23 @@ public abstract class UpcomingSelectionIterator<S> extends SelectionIterator<S> 
 
     protected boolean upcomingCreated = false;
     protected boolean hasUpcomingSelection = true;
+    private boolean recheckUpcomingSelection = false;
     protected S upcomingSelection;
 
-    @Override
-    public boolean hasNext() {
+    private void readAndRecheckUpcomingValue() {
         if (!upcomingCreated) {
             upcomingSelection = createUpcomingSelection();
             upcomingCreated = true;
+            if (recheckUpcomingSelection) {
+                hasUpcomingSelection = upcomingSelection != null;
+                recheckUpcomingSelection = false;
+            }
         }
+    }
+
+    @Override
+    public boolean hasNext() {
+        readAndRecheckUpcomingValue();
         return hasUpcomingSelection;
     }
 
@@ -35,9 +44,7 @@ public abstract class UpcomingSelectionIterator<S> extends SelectionIterator<S> 
         if (!hasUpcomingSelection) {
             throw new NoSuchElementException();
         }
-        if (!upcomingCreated) {
-            upcomingSelection = createUpcomingSelection();
-        }
+        readAndRecheckUpcomingValue();
         upcomingCreated = false;
         return upcomingSelection;
     }
@@ -47,6 +54,15 @@ public abstract class UpcomingSelectionIterator<S> extends SelectionIterator<S> 
     protected S noUpcomingSelection() {
         hasUpcomingSelection = false;
         return null;
+    }
+
+    /**
+     * Discards the cached upcoming selection so that the next {@link #hasNext()} call will re-evaluate.
+     * Used by replaying selectors that need to refresh their state when an upstream selector changes.
+     */
+    public void discardUpcomingSelection() {
+        upcomingCreated = false;
+        recheckUpcomingSelection = true;
     }
 
     @Override

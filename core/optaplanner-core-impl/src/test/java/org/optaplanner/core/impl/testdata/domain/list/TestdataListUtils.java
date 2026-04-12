@@ -1,5 +1,7 @@
 package org.optaplanner.core.impl.testdata.domain.list;
 
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +18,8 @@ import org.optaplanner.core.impl.heuristic.selector.entity.EntitySelector;
 import org.optaplanner.core.impl.heuristic.selector.list.DestinationSelector;
 import org.optaplanner.core.impl.heuristic.selector.list.ElementRef;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
+import org.optaplanner.core.impl.heuristic.selector.value.FromEntityPropertyValueSelector;
+import org.optaplanner.core.impl.heuristic.selector.value.decorator.IterableFromEntityPropertyValueSelector;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
 import org.optaplanner.core.impl.testdata.domain.list.pinned.unassigned.TestdataPinnedUnassignedValuesListEntity;
 import org.optaplanner.core.impl.testdata.domain.list.pinned.unassigned.TestdataPinnedUnassignedValuesListSolution;
@@ -108,6 +112,16 @@ public final class TestdataListUtils {
     public static <Solution_> EntityIndependentValueSelector<Solution_> mockIterableValueSelector(
             ListVariableDescriptor<Solution_> listVariableDescriptor, Object... values) {
         return SelectorTestUtils.mockEntityIndependentValueSelector(listVariableDescriptor, values);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <Solution_> IterableFromEntityPropertyValueSelector<Solution_>
+            mockIterableFromEntityPropertyValueSelector(EntityIndependentValueSelector<Solution_> childValueSelector,
+                    boolean randomSelection) {
+        FromEntityPropertyValueSelector<Solution_> fromEntityValueSelector = mock(FromEntityPropertyValueSelector.class);
+        doReturn(childValueSelector.iterator()).when(fromEntityValueSelector).iterator(any());
+        doReturn(childValueSelector.getVariableDescriptor()).when(fromEntityValueSelector).getVariableDescriptor();
+        return new IterableFromEntityPropertyValueSelector<>(fromEntityValueSelector, randomSelection);
     }
 
     public static <Selection_> MockedUpcomingSelectionIterator<Selection_> mockUpcomingSelectionIterator(

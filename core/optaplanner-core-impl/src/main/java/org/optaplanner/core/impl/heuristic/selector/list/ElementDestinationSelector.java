@@ -39,22 +39,46 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
 
     private final ListVariableDescriptor<Solution_> listVariableDescriptor;
     private final EntitySelector<Solution_> entitySelector;
+    private final EntityIndependentValueSelector<Solution_> replayingValueSelector;
     private final EntityIndependentValueSelector<Solution_> valueSelector;
     private final boolean randomSelection;
+    private final boolean isExhaustiveSearch;
 
     private ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply;
 
+    /**
+     * Creates an element destination selector with entity and value child selectors.
+     */
     public ElementDestinationSelector(
             EntitySelector<Solution_> entitySelector,
             EntityIndependentValueSelector<Solution_> valueSelector,
             boolean randomSelection) {
+        this(entitySelector, null, valueSelector, randomSelection, false);
+    }
+
+    /**
+     * Creates an element destination selector with entity-provided value range support.
+     * When {@code replayingValueSelector} is non-null, the entity selector must be a
+     * {@code FilteringEntityByValueSelector} that filters entities by value reachability.
+     */
+    public ElementDestinationSelector(
+            EntitySelector<Solution_> entitySelector,
+            EntityIndependentValueSelector<Solution_> replayingValueSelector,
+            EntityIndependentValueSelector<Solution_> valueSelector,
+            boolean randomSelection,
+            boolean isExhaustiveSearch) {
         this.listVariableDescriptor = (ListVariableDescriptor<Solution_>) valueSelector.getVariableDescriptor();
         this.entitySelector = entitySelector;
+        this.replayingValueSelector = replayingValueSelector;
         this.valueSelector = FilteringValueSelector.ofAssigned(valueSelector, this::getListVariableStateSupply);
         this.randomSelection = randomSelection;
+        this.isExhaustiveSearch = isExhaustiveSearch;
 
         phaseLifecycleSupport.addEventListener(entitySelector);
-        phaseLifecycleSupport.addEventListener(valueSelector);
+        phaseLifecycleSupport.addEventListener(this.valueSelector);
+        if (replayingValueSelector != null) {
+            phaseLifecycleSupport.addEventListener(replayingValueSelector);
+        }
     }
 
     private ListVariableStateSupply<Solution_, Object, Object> getListVariableStateSupply() {
@@ -93,6 +117,10 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
         boolean allowsUnassignedValues = listVariableDescriptor.allowsUnassignedValues();
 
         if (randomSelection) {
+            if (isExhaustiveSearch) {
+                throw new IllegalStateException(
+                        "Impossible state: the random selector cannot be applied to the exhaustive search.");
+            }
             long totalValueSize = valueSelector.getSize()
                     - (allowsUnassignedValues ? listVariableStateSupply.getUnassignedCount() : 0);
             totalValueSize = Math.max(0L, totalValueSize);
@@ -112,6 +140,12 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
         } else {
             if (entitySelector.getSize() == 0) {
                 return Collections.emptyIterator();
+            }
+            if (isExhaustiveSearch) {
+                // Exhaustive search: only destinations at the end of each entity's list
+                Stream<ElementRef> entityStream = StreamSupport.stream(entitySelector.spliterator(), false)
+                        .map(entity -> ElementRef.of(entity, listVariableDescriptor.getListSize(entity)));
+                return entityStream.iterator();
             }
             // Start with the first unpinned value of each entity, or zero if no pinning
             Stream<ElementRef> entityStream = StreamSupport.stream(entitySelector.spliterator(), false)
@@ -176,13 +210,15 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
         }
         ElementDestinationSelector<?> that = (ElementDestinationSelector<?>) o;
         return randomSelection == that.randomSelection
+                && isExhaustiveSearch == that.isExhaustiveSearch
                 && Objects.equals(entitySelector, that.entitySelector)
+                && Objects.equals(replayingValueSelector, that.replayingValueSelector)
                 && Objects.equals(valueSelector, that.valueSelector);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(entitySelector, valueSelector, randomSelection);
+        return Objects.hash(entitySelector, replayingValueSelector, valueSelector, randomSelection, isExhaustiveSearch);
     }
 
     @Override

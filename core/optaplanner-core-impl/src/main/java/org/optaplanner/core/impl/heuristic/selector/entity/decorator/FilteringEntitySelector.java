@@ -18,11 +18,28 @@ public final class FilteringEntitySelector<Solution_>
         extends AbstractDemandEnabledSelector<Solution_>
         implements EntitySelector<Solution_> {
 
+    public static <Solution_> FilteringEntitySelector<Solution_> of(EntitySelector<Solution_> childEntitySelector,
+            SelectionFilter<Solution_, Object> filter) {
+        if (childEntitySelector instanceof FilteringEntitySelector<Solution_> filteringEntitySelector) {
+            return new FilteringEntitySelector<>(filteringEntitySelector.childEntitySelector,
+                    SelectionFilter.compose(filteringEntitySelector.selectionFilter, filter));
+        }
+        return new FilteringEntitySelector<>(childEntitySelector, List.of(filter));
+    }
+
     private final EntitySelector<Solution_> childEntitySelector;
-    private final SelectionFilter<Solution_, Object> selectionFilter;
+    final SelectionFilter<Solution_, Object> selectionFilter;
     private final boolean bailOutEnabled;
 
     private ScoreDirector<Solution_> scoreDirector = null;
+
+    private FilteringEntitySelector(EntitySelector<Solution_> childEntitySelector,
+            SelectionFilter<Solution_, Object> filter) {
+        this.childEntitySelector = childEntitySelector;
+        this.selectionFilter = filter;
+        this.bailOutEnabled = childEntitySelector.isNeverEnding();
+        phaseLifecycleSupport.addEventListener(childEntitySelector);
+    }
 
     public FilteringEntitySelector(EntitySelector<Solution_> childEntitySelector,
             List<SelectionFilter<Solution_, Object>> filterList) {
