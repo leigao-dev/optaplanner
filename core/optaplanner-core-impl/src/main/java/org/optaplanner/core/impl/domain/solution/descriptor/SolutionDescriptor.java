@@ -78,7 +78,7 @@ import org.slf4j.LoggerFactory;
 public class SolutionDescriptor<Solution_> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SolutionDescriptor.class);
-    private static final EntityDescriptor<?> NULL_ENTITY_DESCRIPTOR = new EntityDescriptor<>(null, PlanningEntity.class);
+    private static final EntityDescriptor<?> NULL_ENTITY_DESCRIPTOR = new EntityDescriptor<>(null, -1, PlanningEntity.class);
 
     public static <Solution_> SolutionDescriptor<Solution_> buildSolutionDescriptor(Class<Solution_> solutionClass,
             Class<?>... entityClasses) {
@@ -101,8 +101,10 @@ public class SolutionDescriptor<Solution_> {
         descriptorPolicy.setMemberAccessorFactory(solutionDescriptor.getMemberAccessorFactory());
 
         solutionDescriptor.processAnnotations(descriptorPolicy, entityClassList);
+        int entityOrdinal = 0;
         for (Class<?> entityClass : sortEntityClassList(entityClassList)) {
-            EntityDescriptor<Solution_> entityDescriptor = new EntityDescriptor<>(solutionDescriptor, entityClass);
+            EntityDescriptor<Solution_> entityDescriptor =
+                    new EntityDescriptor<>(solutionDescriptor, entityOrdinal++, entityClass);
             solutionDescriptor.addEntityDescriptor(entityDescriptor);
             entityDescriptor.processAnnotations(descriptorPolicy);
         }
@@ -892,6 +894,20 @@ public class SolutionDescriptor<Solution_> {
                 fact -> entityCount.increment(),
                 collection -> entityCount.add(collection.size()));
         return entityCount.intValue();
+    }
+
+    /**
+     * Returns the total number of value range descriptors across all entity descriptors.
+     * Used by {@code ValueRangeManager} to allocate the ordinal-based state array.
+     *
+     * @return {@code >= 0}
+     */
+    public int getValueRangeDescriptorCount() {
+        int count = 0;
+        for (EntityDescriptor<Solution_> entityDescriptor : entityDescriptorMap.values()) {
+            count += entityDescriptor.getValueRangeCount();
+        }
+        return count;
     }
 
     public void visitAllEntities(Solution_ solution, Consumer<Object> visitor) {

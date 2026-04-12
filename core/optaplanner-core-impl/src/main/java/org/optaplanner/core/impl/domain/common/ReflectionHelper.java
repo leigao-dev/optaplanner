@@ -98,6 +98,18 @@ public final class ReflectionHelper {
     }
 
     /**
+     * Checks whether the given method is a read method with exactly one optional parameter.
+     * This is used for parameterized value range providers where the getter takes the solution
+     * as a parameter.
+     *
+     * @param method never null
+     * @return true if the method has exactly 1 parameter and a non-void return type
+     */
+    public static boolean isOptionalParameterReadMethod(Method method) {
+        return method.getParameterTypes().length == 1 && method.getReturnType() != void.class;
+    }
+
+    /**
      * @param containingClass never null
      * @param propertyName never null
      * @return true if that getter exists

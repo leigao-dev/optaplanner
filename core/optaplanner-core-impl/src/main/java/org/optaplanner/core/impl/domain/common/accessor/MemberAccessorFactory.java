@@ -73,6 +73,26 @@ public final class MemberAccessorFactory {
                         memberAccessor = new ReflectionBeanPropertyMemberAccessor(method, getterOnly);
                     }
                     break;
+                case FIELD_OR_READ_METHOD_WITH_OPTIONAL_PARAMETER:
+                    if (ReflectionHelper.isOptionalParameterReadMethod(method)) {
+                        memberAccessor = new ReflectionMethodExtendedMemberAccessor(method);
+                    } else if (!ReflectionHelper.isGetterMethod(method)) {
+                        ReflectionHelper.assertReadMethod(method, annotationClass);
+                        if (method.getParameterCount() == 1) {
+                            memberAccessor = new ReflectionMethodExtendedMemberAccessor(method);
+                        } else {
+                            memberAccessor = new ReflectionMethodMemberAccessor(method);
+                        }
+                    } else {
+                        ReflectionHelper.assertGetterMethod(method, annotationClass);
+                        if (Modifier.isPublic(method.getModifiers())
+                                && method.getDeclaringClass().getClassLoader().equals(MemberAccessor.class.getClassLoader())) {
+                            memberAccessor = new LambdaBeanPropertyMemberAccessor(method, false);
+                        } else {
+                            memberAccessor = new ReflectionBeanPropertyMemberAccessor(method, false);
+                        }
+                    }
+                    break;
                 default:
                     throw new IllegalStateException("The memberAccessorType (" + memberAccessorType
                             + ") is not implemented.");
@@ -132,6 +152,7 @@ public final class MemberAccessorFactory {
 
     public enum MemberAccessorType {
         FIELD_OR_READ_METHOD,
+        FIELD_OR_READ_METHOD_WITH_OPTIONAL_PARAMETER,
         FIELD_OR_GETTER_METHOD,
         FIELD_OR_GETTER_METHOD_WITH_SETTER
     }

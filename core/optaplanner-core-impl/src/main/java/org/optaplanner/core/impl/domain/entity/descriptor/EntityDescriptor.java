@@ -40,6 +40,8 @@ import org.optaplanner.core.impl.domain.common.accessor.MemberAccessor;
 import org.optaplanner.core.impl.domain.common.accessor.MemberAccessorFactory;
 import org.optaplanner.core.impl.domain.policy.DescriptorPolicy;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import org.optaplanner.core.impl.domain.valuerange.descriptor.CompositeValueRangeDescriptor;
+import org.optaplanner.core.impl.domain.valuerange.descriptor.ValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.variable.anchor.AnchorShadowVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.custom.CustomShadowVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.custom.LegacyCustomShadowVariableDescriptor;
@@ -83,6 +85,7 @@ public class EntityDescriptor<Solution_> {
     private static final Logger LOGGER = LoggerFactory.getLogger(EntityDescriptor.class);
 
     private final SolutionDescriptor<Solution_> solutionDescriptor;
+    private final int ordinal;
 
     private final Class<?> entityClass;
     private final Predicate<Object> isInitializedPredicate;
@@ -119,8 +122,9 @@ public class EntityDescriptor<Solution_> {
     // Constructors and simple getters/setters
     // ************************************************************************
 
-    public EntityDescriptor(SolutionDescriptor<Solution_> solutionDescriptor, Class<?> entityClass) {
+    public EntityDescriptor(SolutionDescriptor<Solution_> solutionDescriptor, int ordinal, Class<?> entityClass) {
         this.solutionDescriptor = solutionDescriptor;
+        this.ordinal = ordinal;
         this.entityClass = entityClass;
         isInitializedPredicate = this::isInitialized;
         hasNoNullVariables = this::hasNoNullVariables;
@@ -143,6 +147,37 @@ public class EntityDescriptor<Solution_> {
 
     public Predicate<Object> getHasNoNullVariables() {
         return hasNoNullVariables;
+    }
+
+    /**
+     * A number unique within a {@link SolutionDescriptor}, increasing sequentially from zero.
+     * Used for indexing in arrays to avoid object hash lookups in maps.
+     *
+     * @return zero or higher
+     */
+    public int getOrdinal() {
+        return ordinal;
+    }
+
+    /**
+     * Returns the total number of value range descriptors declared on this entity,
+     * including composite children.
+     * Used by {@code SolutionDescriptor.getValueRangeDescriptorCount()}.
+     */
+    public int getValueRangeCount() {
+        int count = 0;
+        for (GenuineVariableDescriptor<Solution_> genuineVariableDescriptor : effectiveGenuineVariableDescriptorList) {
+            ValueRangeDescriptor<Solution_> vrDescriptor = genuineVariableDescriptor.getValueRangeDescriptor();
+            if (vrDescriptor != null) {
+                count++;
+                // For composite descriptors, also count children
+                if (vrDescriptor instanceof CompositeValueRangeDescriptor) {
+                    // CompositeValueRangeDescriptor tracks its own child count
+                    count += ((CompositeValueRangeDescriptor<Solution_>) vrDescriptor).getValueRangeCount() - 1;
+                }
+            }
+        }
+        return count;
     }
 
     // ************************************************************************

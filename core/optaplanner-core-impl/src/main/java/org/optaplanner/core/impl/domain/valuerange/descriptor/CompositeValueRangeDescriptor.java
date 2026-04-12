@@ -54,6 +54,13 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
         return canExtractValueRangeFromSolution;
     }
 
+    /**
+     * Returns the number of child value range descriptors in this composite.
+     */
+    public int getValueRangeCount() {
+        return childValueRangeDescriptorList.size();
+    }
+
     @SuppressWarnings({ "rawtypes", "unchecked" })
     @Override
     public CountableValueRange<?> extractAllValues(Solution_ solution) {

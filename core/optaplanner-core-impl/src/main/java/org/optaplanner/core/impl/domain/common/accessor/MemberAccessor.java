@@ -56,4 +56,43 @@ public interface MemberAccessor {
 
     <T extends Annotation> T[] getDeclaredAnnotationsByType(Class<T> annotationClass);
 
+    /**
+     * Returns the generic type of the getter method's single parameter,
+     * or null if this accessor does not accept a parameter.
+     * <p>
+     * Used for parameterized value range providers where the getter
+     * takes the solution as a parameter.
+     *
+     * @return null if this accessor does not accept a parameter
+     */
+    default Type getGetterMethodParameterType() {
+        return null;
+    }
+
+    /**
+     * Executes the getter with an optional parameter value.
+     * <p>
+     * Used for parameterized value range providers where the getter
+     * takes the solution as a parameter (e.g., {@code getValueRange(Solution)}).
+     *
+     * @param bean the bean instance
+     * @param value the parameter value to pass to the getter, or null
+     * @return the result of the getter
+     * @throws UnsupportedOperationException if this accessor does not accept parameters
+     */
+    default Object executeGetter(Object bean, Object value) {
+        throw new UnsupportedOperationException(
+                "This member accessor does not accept parameters. Use executeGetter(Object) instead.");
+    }
+
+    /**
+     * Returns true if this accessor accepts a parameter value.
+     * Derived from {@link #getGetterMethodParameterType()} != null.
+     *
+     * @return true if {@link #executeGetter(Object, Object)} is supported
+     */
+    default boolean acceptsParameter() {
+        return getGetterMethodParameterType() != null;
+    }
+
 }

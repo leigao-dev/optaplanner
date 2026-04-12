@@ -23,6 +23,9 @@ public class DescriptorPolicy {
     private DomainAccessType domainAccessType = DomainAccessType.REFLECTION;
     private MemberAccessorFactory memberAccessorFactory;
 
+    // Global counter for value range descriptor ordinals
+    private int valueRangeDescriptorCount = 0;
+
     public void addFromSolutionValueRangeProvider(MemberAccessor memberAccessor) {
         String id = extractValueRangeProviderId(memberAccessor);
         if (id == null) {
@@ -136,6 +139,22 @@ public class DescriptorPolicy {
         valueRangeProviderIds.addAll(fromSolutionValueRangeProviderMap.keySet());
         valueRangeProviderIds.addAll(fromEntityValueRangeProviderMap.keySet());
         return valueRangeProviderIds;
+    }
+
+    /**
+     * Returns the total number of value range descriptors created so far.
+     * Used by {@code SolutionDescriptor.getValueRangeDescriptorCount()}.
+     */
+    public int getValueRangeDescriptorCount() {
+        return valueRangeDescriptorCount;
+    }
+
+    /**
+     * Increments and returns the next value range descriptor ordinal.
+     * Used to assign unique ordinals to value range descriptors for array-based caching.
+     */
+    public int nextValueRangeDescriptorOrdinal() {
+        return valueRangeDescriptorCount++;
     }
 
 }
