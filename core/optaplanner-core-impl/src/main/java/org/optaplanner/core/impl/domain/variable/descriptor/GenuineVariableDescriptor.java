@@ -86,7 +86,8 @@ public abstract class GenuineVariableDescriptor<Solution_> extends VariableDescr
         if (valueRangeDescriptorList.size() == 1) {
             valueRangeDescriptor = valueRangeDescriptorList.get(0);
         } else {
-            valueRangeDescriptor = new CompositeValueRangeDescriptor<>(0, this, isNullable(), valueRangeDescriptorList);
+            valueRangeDescriptor = new CompositeValueRangeDescriptor<>(
+                    descriptorPolicy.nextValueRangeDescriptorOrdinal(), this, isNullable(), valueRangeDescriptorList);
         }
     }
 
@@ -159,10 +160,13 @@ public abstract class GenuineVariableDescriptor<Solution_> extends VariableDescr
     private ValueRangeDescriptor<Solution_> buildValueRangeDescriptor(DescriptorPolicy descriptorPolicy,
             MemberAccessor valueRangeProviderMemberAccessor, boolean addNullInValueRange) {
         if (descriptorPolicy.isFromSolutionValueRangeProvider(valueRangeProviderMemberAccessor)) {
-            return new FromSolutionPropertyValueRangeDescriptor<>(0, this, addNullInValueRange,
+            return new FromSolutionPropertyValueRangeDescriptor<>(
+                    descriptorPolicy.nextValueRangeDescriptorOrdinal(), this, addNullInValueRange,
                     valueRangeProviderMemberAccessor);
         } else if (descriptorPolicy.isFromEntityValueRangeProvider(valueRangeProviderMemberAccessor)) {
-            return new FromEntityPropertyValueRangeDescriptor<>(0, this, addNullInValueRange, valueRangeProviderMemberAccessor);
+            return new FromEntityPropertyValueRangeDescriptor<>(
+                    descriptorPolicy.nextValueRangeDescriptorOrdinal(), this, addNullInValueRange,
+                    valueRangeProviderMemberAccessor);
         } else {
             throw new IllegalStateException("Impossible state: member accessor (" + valueRangeProviderMemberAccessor
                     + ") is not a value range provider.");
