@@ -1,12 +1,7 @@
 package org.optaplanner.core.impl.domain.variable.descriptor;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
-import org.optaplanner.core.api.domain.entity.PlanningEntity;
-import org.optaplanner.core.api.domain.solution.PlanningSolution;
-import org.optaplanner.core.api.domain.valuerange.ValueRangeProvider;
 import org.optaplanner.core.api.domain.variable.PlanningListVariable;
 import org.optaplanner.core.api.score.director.ScoreDirector;
 import org.optaplanner.core.config.util.ConfigUtils;
@@ -57,22 +52,6 @@ public class ListVariableDescriptor<Solution_> extends GenuineVariableDescriptor
     protected void processPropertyAnnotations(DescriptorPolicy descriptorPolicy) {
         PlanningListVariable planningVariableAnnotation = variableMemberAccessor.getAnnotation(PlanningListVariable.class);
         processValueRangeRefs(descriptorPolicy, planningVariableAnnotation.valueRangeProviderRefs());
-    }
-
-    @Override
-    protected void processValueRangeRefs(DescriptorPolicy descriptorPolicy, String[] valueRangeProviderRefs) {
-        List<String> fromEntityValueRangeProviderRefs = Arrays.stream(valueRangeProviderRefs)
-                .filter(descriptorPolicy::hasFromEntityValueRangeProvider)
-                .collect(Collectors.toList());
-        if (!fromEntityValueRangeProviderRefs.isEmpty()) {
-            throw new IllegalArgumentException("@" + ValueRangeProvider.class.getSimpleName()
-                    + " on a @" + PlanningEntity.class.getSimpleName()
-                    + " is not supported with a list variable (" + this + ").\n"
-                    + "Maybe move the valueRangeProvider" + (fromEntityValueRangeProviderRefs.size() > 1 ? "s" : "")
-                    + " (" + fromEntityValueRangeProviderRefs
-                    + ") from the entity class to the @" + PlanningSolution.class.getSimpleName() + " class.");
-        }
-        super.processValueRangeRefs(descriptorPolicy, valueRangeProviderRefs);
     }
 
     // ************************************************************************
