@@ -33,6 +33,15 @@ public abstract class AbstractValueRangeDescriptor<Solution_> implements ValueRa
         return ordinal;
     }
 
+    /**
+     * Returns true if null should be added to the value range.
+     *
+     * @return true if null is allowed in the value range
+     */
+    public boolean isAddNullInValueRange() {
+        return addNullInValueRange;
+    }
+
     @Override
     public GenuineVariableDescriptor<Solution_> getVariableDescriptor() {
         return variableDescriptor;

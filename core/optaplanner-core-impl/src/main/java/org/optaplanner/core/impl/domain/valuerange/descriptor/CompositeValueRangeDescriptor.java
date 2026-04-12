@@ -16,15 +16,15 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
         implements EntityIndependentValueRangeDescriptor<Solution_> {
 
     private final boolean canExtractValueRangeFromSolution;
-    protected final List<ValueRangeDescriptor<Solution_>> childValueRangeDescriptorList;
+    protected final List<AbstractValueRangeDescriptor<Solution_>> childValueRangeDescriptorList;
 
     public CompositeValueRangeDescriptor(
             int ordinal, GenuineVariableDescriptor<Solution_> variableDescriptor, boolean addNullInValueRange,
-            List<ValueRangeDescriptor<Solution_>> childValueRangeDescriptorList) {
+            List<AbstractValueRangeDescriptor<Solution_>> childValueRangeDescriptorList) {
         super(ordinal, variableDescriptor, addNullInValueRange);
         this.childValueRangeDescriptorList = childValueRangeDescriptorList;
         boolean canExtract = true;
-        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+        for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             canExtract = canExtract && valueRangeDescriptor.canExtractValueRangeFromSolution();
         }
         this.canExtractValueRangeFromSolution = canExtract;
@@ -41,7 +41,7 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
 
     @Override
     public boolean isEntityIndependent() {
-        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+        for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             if (!valueRangeDescriptor.isEntityIndependent()) {
                 return false;
             }
@@ -66,7 +66,7 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
     @Override
     public CountableValueRange<?> extractAllValues(Solution_ solution) {
         List childValueRangeList = new ArrayList<>(childValueRangeDescriptorList.size());
-        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+        for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             childValueRangeList.add(valueRangeDescriptor.extractAllValues(solution));
         }
         return (CountableValueRange<?>) doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
@@ -76,7 +76,7 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
     @Override
     public ValueRange<?> extractValuesFromEntity(Solution_ solution, Object entity) {
         List childValueRangeList = new ArrayList<>(childValueRangeDescriptorList.size());
-        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+        for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             childValueRangeList.add(valueRangeDescriptor.extractValuesFromEntity(solution, entity));
         }
         return (CountableValueRange<?>) doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
@@ -85,7 +85,7 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
     @Override
     public ValueRange<?> extractValueRange(Solution_ solution, Object entity) {
         List<CountableValueRange<?>> childValueRangeList = new ArrayList<>(childValueRangeDescriptorList.size());
-        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+        for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             childValueRangeList.add((CountableValueRange<?>) valueRangeDescriptor.extractValueRange(solution, entity));
         }
         return doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
@@ -94,7 +94,7 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
     @Override
     public ValueRange<?> extractValueRange(Solution_ solution) {
         List<CountableValueRange<?>> childValueRangeList = new ArrayList<>(childValueRangeDescriptorList.size());
-        for (ValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
+        for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             EntityIndependentValueRangeDescriptor<Solution_> entityIndependentValueRangeDescriptor =
                     (EntityIndependentValueRangeDescriptor) valueRangeDescriptor;
             childValueRangeList.add((CountableValueRange) entityIndependentValueRangeDescriptor.extractValueRange(solution));

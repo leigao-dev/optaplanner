@@ -33,6 +33,20 @@ final class GizmoMethodHandler implements GizmoMemberHandler {
         return invokeMemberMethod(declaringClass, bytecodeCreator, methodDescriptor, thisObj);
     }
 
+    /**
+     * Generates bytecode to invoke the member method with an additional parameter.
+     * Used for parameterized read methods (e.g., getValueRange(Solution)).
+     *
+     * @param bytecodeCreator the bytecode creator
+     * @param thisObj the bean to invoke the method on
+     * @param paramValue the parameter value to pass to the method
+     * @return the result of the method invocation
+     */
+    public ResultHandle readMemberValueWithParameter(BytecodeCreator bytecodeCreator, ResultHandle thisObj,
+            ResultHandle paramValue) {
+        return invokeMemberMethod(declaringClass, bytecodeCreator, methodDescriptor, thisObj, paramValue);
+    }
+
     @Override
     public boolean writeMemberValue(MethodDescriptor setter, BytecodeCreator bytecodeCreator, ResultHandle thisObj,
             ResultHandle newValue) {

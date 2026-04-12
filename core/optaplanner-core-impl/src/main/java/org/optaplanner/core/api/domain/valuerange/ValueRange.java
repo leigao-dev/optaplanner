@@ -47,4 +47,64 @@ public interface ValueRange<T> {
      */
     Iterator<T> createRandomIterator(Random workingRandom);
 
+    // ************************************************************************
+    // Default methods for CountableValueRange operations
+    // ************************************************************************
+
+    /**
+     * Returns the number of elements in this value range.
+     * <p>
+     * This method is only supported by {@link CountableValueRange}.
+     * For uncountable value ranges (such as continuous numeric ranges like {@code DoubleValueRange}),
+     * this method throws {@link UnsupportedOperationException}.
+     * <p>
+     * In a {@link CountableValueRange}, this is consistent with {@link CountableValueRange#getSize()}.
+     *
+     * @return the exact number of elements, always {@code >= 0}
+     * @throws UnsupportedOperationException if this value range is not countable
+     * @see CountableValueRange#getSize()
+     */
+    default long getSize() {
+        throw new UnsupportedOperationException(
+                "This value range is uncountable. Use CountableValueRange for size operations.");
+    }
+
+    /**
+     * Returns the element at the given index.
+     * <p>
+     * This method is only supported by {@link CountableValueRange}.
+     * For uncountable value ranges (such as continuous numeric ranges),
+     * this method throws {@link UnsupportedOperationException}.
+     * <p>
+     * In a {@link CountableValueRange}, this is consistent with {@link CountableValueRange#get(long)}.
+     *
+     * @param index always {@code <} {@link #getSize()}
+     * @return sometimes null (if {@link PlanningVariable#nullable()} is true)
+     * @throws UnsupportedOperationException if this value range is not countable
+     * @see CountableValueRange#get(long)
+     */
+    default T get(long index) {
+        throw new UnsupportedOperationException(
+                "This value range is uncountable. Use CountableValueRange for indexed access.");
+    }
+
+    /**
+     * Creates an iterator that returns elements in their original (natural) order.
+     * <p>
+     * This method is only supported by {@link CountableValueRange}.
+     * For uncountable value ranges (such as continuous numeric ranges),
+     * this method throws {@link UnsupportedOperationException}.
+     * <p>
+     * In a {@link CountableValueRange}, this is consistent with
+     * {@link CountableValueRange#createOriginalIterator()}.
+     *
+     * @return never null
+     * @throws UnsupportedOperationException if this value range is not countable
+     * @see CountableValueRange#createOriginalIterator()
+     */
+    default Iterator<T> createOriginalIterator() {
+        throw new UnsupportedOperationException(
+                "This value range is uncountable. Use CountableValueRange for original iteration.");
+    }
+
 }

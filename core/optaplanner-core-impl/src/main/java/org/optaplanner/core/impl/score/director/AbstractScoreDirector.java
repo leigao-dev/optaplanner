@@ -64,6 +64,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     protected boolean constraintMatchEnabledPreference;
     protected final VariableListenerSupport<Solution_> variableListenerSupport;
 
+    protected ValueRangeManager<Solution_> valueRangeManager;
+
     protected Solution_ workingSolution;
     protected long workingEntityListRevision = 0L;
     protected Integer workingInitScore = null;
@@ -140,6 +142,16 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     }
 
     /**
+     * Returns the ValueRangeManager for this score director.
+     * The ValueRangeManager caches value ranges for the current working solution.
+     *
+     * @return never null after a working solution is set
+     */
+    public ValueRangeManager<Solution_> getValueRangeManager() {
+        return valueRangeManager;
+    }
+
+    /**
      * Returns the current working initialization score.
      * This is a negative number (or zero) that tracks how many variables are uninitialized.
      *
@@ -175,6 +187,11 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             solutionDescriptor.visitAll(workingSolution, this::assertNonNullPlanningId);
         }
         variableListenerSupport.resetWorkingSolution();
+        // Initialize or reset the ValueRangeManager
+        if (valueRangeManager == null) {
+            valueRangeManager = new ValueRangeManager<>(solutionDescriptor);
+        }
+        valueRangeManager.reset(workingSolution);
         setWorkingEntityListDirty();
     }
 

@@ -60,6 +60,10 @@ public final class GizmoMemberAccessorImplementor {
             createGetGenericType(classCreator);
             createGetName(classCreator, memberInfo);
             createExecuteGetter(classCreator, memberInfo);
+            createGetGetterMethodParameterType(classCreator, memberInfo);
+            if (memberInfo.getDescriptor().acceptsParameter()) {
+                createExecuteGetterWithParameter(classCreator, memberInfo);
+            }
             if (superClass == AbstractReadWriteGizmoMemberAccessor.class) {
                 createExecuteSetter(classCreator, memberInfo);
             }
@@ -169,22 +173,47 @@ public final class GizmoMemberAccessorImplementor {
         memberInfo.getDescriptor().whenMetadataIsOnMethod(md -> {
             TryBlock tryBlock = methodCreator.tryBlock();
             ResultHandle name = tryBlock.load(md.getName());
-            ResultHandle method = tryBlock.invokeVirtualMethod(MethodDescriptor.ofMethod(Class.class, "getDeclaredMethod",
-                    Method.class, String.class, Class[].class),
-                    declaringClass, name,
-                    tryBlock.newArray(Class.class, 0));
-            ResultHandle type =
-                    tryBlock.invokeVirtualMethod(MethodDescriptor.ofMethod(Method.class, "getGenericReturnType", Type.class),
-                            method);
-            tryBlock.writeInstanceField(FieldDescriptor.of(classCreator.getClassName(), GENERIC_TYPE_FIELD, Type.class),
-                    thisObj, type);
-            tryBlock.writeInstanceField(
-                    FieldDescriptor.of(classCreator.getClassName(), ANNOTATED_ELEMENT_FIELD, AnnotatedElement.class),
-                    thisObj, method);
 
-            tryBlock.addCatch(NoSuchMethodException.class).throwException(IllegalStateException.class,
-                    "Unable to find method (" +
-                            md.getName() + ") in class (" + md.getDeclaringClass() + ").");
+            // For parameterized methods, we need to pass the parameter type when looking up the method
+            if (memberInfo.getDescriptor().acceptsParameter()) {
+                ResultHandle paramTypeClass = tryBlock.loadClass(memberInfo.getDescriptor().getParameterTypeClass());
+                ResultHandle paramTypesArray = tryBlock.newArray(Class.class, 1);
+                tryBlock.writeArrayValue(paramTypesArray, 0, paramTypeClass);
+                ResultHandle method = tryBlock.invokeVirtualMethod(MethodDescriptor.ofMethod(Class.class, "getDeclaredMethod",
+                        Method.class, String.class, Class[].class),
+                        declaringClass, name, paramTypesArray);
+                ResultHandle type =
+                        tryBlock.invokeVirtualMethod(
+                                MethodDescriptor.ofMethod(Method.class, "getGenericReturnType", Type.class),
+                                method);
+                tryBlock.writeInstanceField(FieldDescriptor.of(classCreator.getClassName(), GENERIC_TYPE_FIELD, Type.class),
+                        thisObj, type);
+                tryBlock.writeInstanceField(
+                        FieldDescriptor.of(classCreator.getClassName(), ANNOTATED_ELEMENT_FIELD, AnnotatedElement.class),
+                        thisObj, method);
+
+                tryBlock.addCatch(NoSuchMethodException.class).throwException(IllegalStateException.class,
+                        "Unable to find method (" +
+                                md.getName() + ") in class (" + md.getDeclaringClass() + ").");
+            } else {
+                ResultHandle method = tryBlock.invokeVirtualMethod(MethodDescriptor.ofMethod(Class.class, "getDeclaredMethod",
+                        Method.class, String.class, Class[].class),
+                        declaringClass, name,
+                        tryBlock.newArray(Class.class, 0));
+                ResultHandle type =
+                        tryBlock.invokeVirtualMethod(
+                                MethodDescriptor.ofMethod(Method.class, "getGenericReturnType", Type.class),
+                                method);
+                tryBlock.writeInstanceField(FieldDescriptor.of(classCreator.getClassName(), GENERIC_TYPE_FIELD, Type.class),
+                        thisObj, type);
+                tryBlock.writeInstanceField(
+                        FieldDescriptor.of(classCreator.getClassName(), ANNOTATED_ELEMENT_FIELD, AnnotatedElement.class),
+                        thisObj, method);
+
+                tryBlock.addCatch(NoSuchMethodException.class).throwException(IllegalStateException.class,
+                        "Unable to find method (" +
+                                md.getName() + ") in class (" + md.getDeclaringClass() + ").");
+            }
         });
 
         // Return this (it a constructor)
@@ -207,20 +236,28 @@ public final class GizmoMemberAccessorImplementor {
     }
 
     /**
-     * Asserts method is a getter or read method
+     * Asserts method is a getter or read method.
+     * For FIELD_OR_READ_METHOD_WITH_OPTIONAL_PARAMETER, allows single-parameter methods.
      *
      * @param method Method to assert is getter or read
      * @param annotationClass Used in exception message
+     * @param memberAccessorType The type of accessor being created
      */
-    private static void assertIsGoodMethod(MethodDescriptor method, Class<? extends Annotation> annotationClass) {
+    private static void assertIsGoodMethod(MethodDescriptor method, Class<? extends Annotation> annotationClass,
+            org.optaplanner.core.impl.domain.common.accessor.MemberAccessorFactory.MemberAccessorType memberAccessorType) {
         // V = void return type
         // Z = primitive boolean return type
         String methodName = method.getName();
         if (method.getParameterTypes().length != 0) {
-            // not read or getter method
-            throw new IllegalStateException("The getterMethod (" + methodName + ") with a "
-                    + annotationClass.getSimpleName() + " annotation must not have any parameters, but has parameters ("
-                    + Arrays.toString(method.getParameterTypes()) + ").");
+            if (memberAccessorType == org.optaplanner.core.impl.domain.common.accessor.MemberAccessorFactory.MemberAccessorType.FIELD_OR_READ_METHOD_WITH_OPTIONAL_PARAMETER
+                    && method.getParameterTypes().length == 1) {
+                // This is a valid parameterized read method - continue validation below
+            } else {
+                // not read or getter method
+                throw new IllegalStateException("The getterMethod (" + methodName + ") with a "
+                        + annotationClass.getSimpleName() + " annotation must not have any parameters, but has parameters ("
+                        + Arrays.toString(method.getParameterTypes()) + ").");
+            }
         }
         if (methodName.startsWith("get")) {
             if (method.getReturnType().equals("V")) {
@@ -262,7 +299,7 @@ public final class GizmoMemberAccessorImplementor {
         // If it is a method, assert that it has the required
         // properties
         memberInfo.getDescriptor().whenIsMethod(method -> {
-            assertIsGoodMethod(method, memberInfo.getAnnotationClass());
+            assertIsGoodMethod(method, memberInfo.getAnnotationClass(), memberInfo.getMemberAccessorType());
         });
 
         String fieldName = memberInfo.getDescriptor().getName();
@@ -333,9 +370,52 @@ public final class GizmoMemberAccessorImplementor {
      * member if it is private (which get passed to the MemberDescriptor).
      */
     private static void createExecuteGetter(ClassCreator classCreator, GizmoMemberInfo memberInfo) {
+        if (memberInfo.getDescriptor().acceptsParameter()) {
+            // For parameterized methods, executeGetter(Object) throws UnsupportedOperationException
+            MethodCreator methodCreator = getMethodCreator(classCreator, "executeGetter", Object.class);
+            methodCreator.throwException(UnsupportedOperationException.class,
+                    "This accessor requires a parameter. Use executeGetter(Object, Object) instead.");
+            return;
+        }
         MethodCreator methodCreator = getMethodCreator(classCreator, "executeGetter", Object.class);
         ResultHandle bean = methodCreator.getMethodParam(0);
         methodCreator.returnValue(memberInfo.getDescriptor().readMemberValue(methodCreator, bean));
+    }
+
+    /**
+     * Generates the following code for a parameterized read method:
+     *
+     * <pre>
+     * Object executeGetter(Object bean, Object value) {
+     *     return ((DeclaringClass) bean).method(value);
+     * }
+     * </pre>
+     */
+    private static void createExecuteGetterWithParameter(ClassCreator classCreator, GizmoMemberInfo memberInfo) {
+        MethodCreator methodCreator = getMethodCreator(classCreator, "executeGetter", Object.class, Object.class);
+        ResultHandle bean = methodCreator.getMethodParam(0);
+        ResultHandle paramValue = methodCreator.getMethodParam(1);
+        GizmoMethodHandler methodHandler = (GizmoMethodHandler) memberInfo.getDescriptor().getMemberHandler();
+        methodCreator.returnValue(methodHandler.readMemberValueWithParameter(methodCreator, bean, paramValue));
+    }
+
+    /**
+     * Generates the following code:
+     *
+     * <pre>
+     * Type getGetterMethodParameterType() {
+     *     return ParameterType.class; // or null for non-parameterized methods
+     * }
+     * </pre>
+     */
+    private static void createGetGetterMethodParameterType(ClassCreator classCreator, GizmoMemberInfo memberInfo) {
+        MethodCreator methodCreator = getMethodCreator(classCreator, "getGetterMethodParameterType");
+        if (memberInfo.getDescriptor().acceptsParameter()) {
+            ResultHandle out = methodCreator.loadClass(memberInfo.getDescriptor().getParameterTypeClass());
+            methodCreator.returnValue(out);
+        } else {
+            methodCreator.returnValue(methodCreator.loadNull());
+        }
     }
 
     /**

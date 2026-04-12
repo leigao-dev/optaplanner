@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import org.optaplanner.core.impl.domain.common.ReflectionHelper;
+import org.optaplanner.core.impl.domain.common.accessor.MemberAccessorFactory.MemberAccessorType;
 
 import io.quarkus.gizmo.BytecodeCreator;
 import io.quarkus.gizmo.FieldDescriptor;
@@ -41,7 +42,27 @@ public final class GizmoMemberDescriptor {
      */
     private final MethodDescriptor setter;
 
+    /**
+     * For parameterized read methods, the parameter type in internal JVM format.
+     * Null for non-parameterized methods and fields.
+     */
+    private final String parameterTypeName;
+
+    /**
+     * The parameter type Class object, or null if not a parameterized method.
+     */
+    private final Class<?> parameterTypeClass;
+
+    /**
+     * Whether this descriptor represents a parameterized read method.
+     */
+    private final boolean acceptsParameter;
+
     public GizmoMemberDescriptor(Member member) {
+        this(member, MemberAccessorType.FIELD_OR_READ_METHOD);
+    }
+
+    public GizmoMemberDescriptor(Member member, MemberAccessorType memberAccessorType) {
         Class<?> declaringClass = member.getDeclaringClass();
         if (!Modifier.isPublic(member.getModifiers())) {
             throw new IllegalStateException("Member (" + member.getName() + ") of class (" +
@@ -54,12 +75,26 @@ public final class GizmoMemberDescriptor {
             this.name = member.getName();
             this.memberHandler = GizmoMemberHandler.of(declaringClass, name, fieldDescriptor, false);
             this.setter = null;
+            this.parameterTypeName = null;
+            this.parameterTypeClass = null;
+            this.acceptsParameter = false;
         } else if (member instanceof Method) {
-            MethodDescriptor methodDescriptor = MethodDescriptor.ofMethod((Method) member);
-            this.name = ReflectionHelper.isGetterMethod((Method) member) ? ReflectionHelper.getGetterPropertyName(member)
-                    : member.getName();
+            Method method = (Method) member;
+            MethodDescriptor methodDescriptor = MethodDescriptor.ofMethod(method);
+            this.name = ReflectionHelper.isGetterMethod(method) ? ReflectionHelper.getGetterPropertyName(method)
+                    : method.getName();
             this.memberHandler = GizmoMemberHandler.of(declaringClass, methodDescriptor);
             this.setter = lookupSetter(methodDescriptor, declaringClass, name).orElse(null);
+            if (memberAccessorType == MemberAccessorType.FIELD_OR_READ_METHOD_WITH_OPTIONAL_PARAMETER
+                    && method.getParameterCount() == 1) {
+                this.parameterTypeName = org.objectweb.asm.Type.getInternalName(method.getParameterTypes()[0]);
+                this.parameterTypeClass = method.getParameterTypes()[0];
+                this.acceptsParameter = true;
+            } else {
+                this.parameterTypeName = null;
+                this.parameterTypeClass = null;
+                this.acceptsParameter = false;
+            }
         } else {
             throw new IllegalArgumentException(member + " is not a Method or a Field.");
         }
@@ -71,6 +106,9 @@ public final class GizmoMemberDescriptor {
         this.memberHandler = GizmoMemberHandler.of(declaringClass, name, fieldDescriptor, true);
         this.metadataHandler = this.memberHandler;
         this.setter = null;
+        this.parameterTypeName = null;
+        this.parameterTypeClass = null;
+        this.acceptsParameter = false;
     }
 
     public GizmoMemberDescriptor(String name, MethodDescriptor memberDescriptor, MethodDescriptor metadataDescriptor,
@@ -80,6 +118,9 @@ public final class GizmoMemberDescriptor {
         this.metadataHandler = memberDescriptor == metadataDescriptor ? this.memberHandler
                 : GizmoMemberHandler.of(declaringClass, metadataDescriptor);
         this.setter = setterDescriptor;
+        this.parameterTypeName = null;
+        this.parameterTypeClass = null;
+        this.acceptsParameter = false;
     }
 
     public GizmoMemberDescriptor(String name, MethodDescriptor memberDescriptor, Class<?> declaringClass,
@@ -88,6 +129,9 @@ public final class GizmoMemberDescriptor {
         this.memberHandler = GizmoMemberHandler.of(declaringClass, memberDescriptor);
         this.metadataHandler = this.memberHandler;
         this.setter = setterDescriptor;
+        this.parameterTypeName = null;
+        this.parameterTypeClass = null;
+        this.acceptsParameter = false;
     }
 
     public GizmoMemberDescriptor(String name, MethodDescriptor memberDescriptor, FieldDescriptor metadataDescriptor,
@@ -96,6 +140,9 @@ public final class GizmoMemberDescriptor {
         this.memberHandler = GizmoMemberHandler.of(declaringClass, memberDescriptor);
         this.metadataHandler = GizmoMemberHandler.of(declaringClass, name, metadataDescriptor, true);
         this.setter = setterDescriptor;
+        this.parameterTypeName = null;
+        this.parameterTypeClass = null;
+        this.acceptsParameter = false;
     }
 
     /**
@@ -165,6 +212,13 @@ public final class GizmoMemberDescriptor {
     }
 
     /**
+     * Returns the member handler. Used by Gizmo for parameterized method invocation.
+     */
+    GizmoMemberHandler getMemberHandler() {
+        return memberHandler;
+    }
+
+    /**
      * Returns the declaring class name of the member in descriptor format.
      * For instance, the declaring class name of Object.toString() is "java/lang/Object".
      *
@@ -176,6 +230,28 @@ public final class GizmoMemberDescriptor {
 
     public Optional<MethodDescriptor> getSetter() {
         return Optional.ofNullable(setter);
+    }
+
+    /**
+     * Returns the parameter type in internal JVM format (e.g., "java/lang/Object").
+     * Only non-null for parameterized read methods.
+     */
+    public String getParameterTypeName() {
+        return parameterTypeName;
+    }
+
+    /**
+     * Returns the parameter type Class, or null if not a parameterized method.
+     */
+    public Class<?> getParameterTypeClass() {
+        return parameterTypeClass;
+    }
+
+    /**
+     * Returns true if this descriptor represents a parameterized read method.
+     */
+    public boolean acceptsParameter() {
+        return acceptsParameter;
     }
 
     private static Optional<MethodDescriptor> lookupSetter(Object memberDescriptor, Class<?> declaringClass, String name) {

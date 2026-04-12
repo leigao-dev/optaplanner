@@ -20,10 +20,10 @@ import org.optaplanner.core.config.util.ConfigUtils;
 import org.optaplanner.core.impl.domain.common.accessor.MemberAccessor;
 import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
 import org.optaplanner.core.impl.domain.policy.DescriptorPolicy;
+import org.optaplanner.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.CompositeValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.FromEntityPropertyValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
-import org.optaplanner.core.impl.domain.valuerange.descriptor.ValueRangeDescriptor;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.ComparatorSelectionSorter;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.SelectionFilter;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.SelectionSorter;
@@ -36,7 +36,7 @@ import org.optaplanner.core.impl.heuristic.selector.value.decorator.MovableChain
  */
 public abstract class GenuineVariableDescriptor<Solution_> extends VariableDescriptor<Solution_> {
 
-    private ValueRangeDescriptor<Solution_> valueRangeDescriptor;
+    private AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor;
     private SelectionFilter<Solution_, Object> movableChainedTrailingValueFilter;
     private SelectionSorter<Solution_, Object> increasingStrengthSorter;
     private SelectionSorter<Solution_, Object> decreasingStrengthSorter;
@@ -76,7 +76,7 @@ public abstract class GenuineVariableDescriptor<Solution_> extends VariableDescr
                     .map(ref -> findValueRangeMemberAccessor(descriptorPolicy, ref))
                     .toArray(MemberAccessor[]::new);
         }
-        List<ValueRangeDescriptor<Solution_>> valueRangeDescriptorList =
+        List<AbstractValueRangeDescriptor<Solution_>> valueRangeDescriptorList =
                 new ArrayList<>(valueRangeProviderMemberAccessors.length);
         boolean addNullInValueRange = isNullable() && valueRangeProviderMemberAccessors.length == 1;
         for (MemberAccessor valueRangeProviderMemberAccessor : valueRangeProviderMemberAccessors) {
@@ -157,7 +157,7 @@ public abstract class GenuineVariableDescriptor<Solution_> extends VariableDescr
         }
     }
 
-    private ValueRangeDescriptor<Solution_> buildValueRangeDescriptor(DescriptorPolicy descriptorPolicy,
+    private AbstractValueRangeDescriptor<Solution_> buildValueRangeDescriptor(DescriptorPolicy descriptorPolicy,
             MemberAccessor valueRangeProviderMemberAccessor, boolean addNullInValueRange) {
         if (descriptorPolicy.isFromSolutionValueRangeProvider(valueRangeProviderMemberAccessor)) {
             return new FromSolutionPropertyValueRangeDescriptor<>(
@@ -235,7 +235,7 @@ public abstract class GenuineVariableDescriptor<Solution_> extends VariableDescr
         return movableChainedTrailingValueFilter;
     }
 
-    public ValueRangeDescriptor<Solution_> getValueRangeDescriptor() {
+    public AbstractValueRangeDescriptor<Solution_> getValueRangeDescriptor() {
         return valueRangeDescriptor;
     }
 
