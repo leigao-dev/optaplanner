@@ -179,24 +179,23 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
 
     private ValueRangeItem<Solution_, Entity_, ValueRange<Value_>, Value_> buildEntityValueRangeItem(Entity_ entity,
             SelectionSorter<Solution_, Value_> sorter) {
-        var valueRange = fetchValueRangeFromEntity(entity);
-        var sortedValueRange = sortValueRange(valueRange, sorter);
+        var valueRange = fetchValueRangeFromEntity(entity, sorter);
         var entityMatch = findEntityMatch(entity, valueRange);
         if (entityMatch != null) {
             return ValueRangeItem.ofEntity(entityMatch);
         }
-        return ValueRangeItem.ofLeft(entity, sortedValueRange, sorter);
+        return ValueRangeItem.ofLeft(entity, valueRange, sorter);
     }
 
     @SuppressWarnings("unchecked")
-    private ValueRange<Value_> fetchValueRangeFromEntity(Entity_ entity) {
+    private ValueRange<Value_> fetchValueRangeFromEntity(Entity_ entity,
+            SelectionSorter<Solution_, Value_> sorter) {
         ValueRange<?> extractedValueRange =
                 valueRangeDescriptor.extractValuesFromEntity(cachedWorkingSolution, entity);
-        if (valueRangeDescriptor.isAddNullInValueRange()) {
-            return (ValueRange<Value_>) new NullableCountableValueRange<>((CountableValueRange<?>) extractedValueRange);
-        } else {
-            return (ValueRange<Value_>) extractedValueRange;
-        }
+        var valueRange = valueRangeDescriptor.isAddNullInValueRange()
+                ? (ValueRange<Value_>) new NullableCountableValueRange<>((CountableValueRange<?>) extractedValueRange)
+                : (ValueRange<Value_>) extractedValueRange;
+        return sortValueRange(valueRange, sorter);
     }
 
     private Entity_ findEntityMatch(Entity_ entity, ValueRange<Value_> valueRange) {
