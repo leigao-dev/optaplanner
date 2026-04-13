@@ -44,6 +44,23 @@ public class ListValueRange<T> extends AbstractCountableValueRange<T> {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof ListValueRange<?>)) {
+            return false;
+        }
+        ListValueRange<?> that = (ListValueRange<?>) o;
+        return list.equals(that.list);
+    }
+
+    @Override
+    public int hashCode() {
+        return list.hashCode();
+    }
+
+    @Override
     public String toString() {
         // Formatting: interval (mathematics) ISO 31-11
         return list.isEmpty() ? "[]" : "[" + list.get(0) + "-" + list.get(list.size() - 1) + "]";

@@ -6,6 +6,9 @@ import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertElemen
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
@@ -65,6 +68,29 @@ class ListValueRangeTest {
                 "a",
                 "b");
         assertAllElementsOfIterator(new ListValueRange<>(Collections.emptyList()).createRandomIterator(new Random(0)));
+    }
+
+    @Test
+    void equalsAndHashCode() {
+        List<Integer> list1 = Arrays.asList(1, 2, 3);
+        List<Integer> list2 = Arrays.asList(1, 2, 3);
+        List<Integer> list3 = Arrays.asList(1, 2, 4);
+
+        ListValueRange<Integer> range1 = new ListValueRange<>(list1);
+        ListValueRange<Integer> range2 = new ListValueRange<>(list2);
+        ListValueRange<Integer> range3 = new ListValueRange<>(list3);
+
+        // 相同内容的 range 应该相等
+        assertThat(range1).isEqualTo(range2);
+        assertThat(range1.hashCode()).isEqualTo(range2.hashCode());
+
+        // 不同内容的 range 不应该相等
+        assertThat(range1).isNotEqualTo(range3);
+
+        // 相等的对象可以作为 HashMap key 被识别
+        Map<ListValueRange<Integer>, String> map = new HashMap<>();
+        map.put(range1, "first");
+        assertThat(map.get(range2)).isEqualTo("first");
     }
 
 }
