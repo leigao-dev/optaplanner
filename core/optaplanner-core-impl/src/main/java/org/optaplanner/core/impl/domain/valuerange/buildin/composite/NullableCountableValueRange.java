@@ -102,6 +102,25 @@ public class NullableCountableValueRange<T> extends AbstractCountableValueRange<
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof NullableCountableValueRange<?>)) {
+            return false;
+        }
+        NullableCountableValueRange<?> that = (NullableCountableValueRange<?>) o;
+        return size == that.size && childValueRange.equals(that.childValueRange);
+    }
+
+    @Override
+    public int hashCode() {
+        int hash = 1;
+        hash = 31 * hash + Long.hashCode(size);
+        return 31 * hash + childValueRange.hashCode();
+    }
+
+    @Override
     public String toString() {
         return "[null]∪" + childValueRange; // Formatting: interval (mathematics) ISO 31-11
     }

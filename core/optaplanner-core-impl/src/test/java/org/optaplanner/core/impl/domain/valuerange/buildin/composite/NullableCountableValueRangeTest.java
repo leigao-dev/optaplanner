@@ -6,6 +6,8 @@ import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertElemen
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.impl.domain.valuerange.buildin.collection.ListValueRange;
@@ -77,6 +79,29 @@ class NullableCountableValueRangeTest {
                 .createRandomIterator(new TestRandom(3, 0)), null, "b");
         assertElementsOfIterator(new NullableCountableValueRange<>(new ListValueRange<>(Collections.emptyList()))
                 .createRandomIterator(new TestRandom(0)), new String[] { null });
+    }
+
+    @Test
+    void equalsAndHashCode() {
+        ListValueRange<Integer> childRange1 = new ListValueRange<>(Arrays.asList(1, 2, 3));
+        ListValueRange<Integer> childRange2 = new ListValueRange<>(Arrays.asList(1, 2, 3));
+        ListValueRange<Integer> childRange3 = new ListValueRange<>(Arrays.asList(1, 2, 4));
+
+        NullableCountableValueRange<Integer> range1 = new NullableCountableValueRange<>(childRange1);
+        NullableCountableValueRange<Integer> range2 = new NullableCountableValueRange<>(childRange2);
+        NullableCountableValueRange<Integer> range3 = new NullableCountableValueRange<>(childRange3);
+
+        // 相同内容的 range 应该相等
+        assertThat(range1).isEqualTo(range2);
+        assertThat(range1.hashCode()).isEqualTo(range2.hashCode());
+
+        // 不同内容的 range 不应该相等
+        assertThat(range1).isNotEqualTo(range3);
+
+        // 相等的对象可以作为 HashMap key 被识别
+        Map<NullableCountableValueRange<Integer>, String> map = new HashMap<>();
+        map.put(range1, "first");
+        assertThat(map.get(range2)).isEqualTo("first");
     }
 
 }
