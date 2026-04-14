@@ -42,6 +42,7 @@ import org.objectweb.asm.Type;
 import org.optaplanner.core.api.domain.solution.cloner.SolutionCloner;
 import org.optaplanner.core.impl.domain.common.ReflectionHelper;
 import org.optaplanner.core.impl.domain.common.accessor.MemberAccessor;
+import org.optaplanner.core.impl.domain.common.accessor.MemberAccessorFactory.MemberAccessorType;
 import org.optaplanner.core.impl.domain.common.accessor.gizmo.GizmoMemberAccessorFactory;
 import org.optaplanner.core.impl.domain.common.accessor.gizmo.GizmoMemberAccessorImplementor;
 import org.optaplanner.core.impl.domain.common.accessor.gizmo.GizmoMemberDescriptor;
@@ -104,7 +105,8 @@ final class GizmoMemberAccessorEntityEnhancer {
         GizmoMemberDescriptor member = createMemberDescriptorForField(fieldMember, transformers);
         GizmoMemberInfo memberInfo = new GizmoMemberInfo(member,
                 (Class<? extends Annotation>) Class.forName(annotationInstance.name().toString(), false,
-                        Thread.currentThread().getContextClassLoader()));
+                        Thread.currentThread().getContextClassLoader()),
+                MemberAccessorType.FIELD_OR_READ_METHOD);
         String generatedClassName = GizmoMemberAccessorFactory.getGeneratedClassName(fieldMember);
         GizmoMemberAccessorImplementor.defineAccessorFor(generatedClassName, classOutput, memberInfo);
         return generatedClassName;
@@ -185,7 +187,8 @@ final class GizmoMemberAccessorEntityEnhancer {
         }
         GizmoMemberInfo memberInfo = new GizmoMemberInfo(member,
                 (Class<? extends Annotation>) Class.forName(annotationInstance.name().toString(), false,
-                        Thread.currentThread().getContextClassLoader()));
+                        Thread.currentThread().getContextClassLoader()),
+                MemberAccessorType.FIELD_OR_GETTER_METHOD_WITH_SETTER);
         GizmoMemberAccessorImplementor.defineAccessorFor(generatedClassName, classOutput, memberInfo);
         return generatedClassName;
     }
