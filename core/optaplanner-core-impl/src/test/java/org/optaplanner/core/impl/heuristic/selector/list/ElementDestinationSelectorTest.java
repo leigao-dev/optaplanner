@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Random;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.domain.entity.PlanningEntity;
 import org.optaplanner.core.api.domain.solution.PlanningEntityCollectionProperty;
@@ -311,6 +310,7 @@ class ElementDestinationSelectorTest {
         TestdataAllowsUnassignedListSolution solution = new TestdataAllowsUnassignedListSolution();
         solution.setEntityList(List.of(a, b));
         solution.setValueList(List.of(v1, v2, v3));
+        updateShadowVariables(solution);
 
         InnerScoreDirector<TestdataAllowsUnassignedListSolution, SimpleScore> scoreDirector =
                 mockScoreDirector(TestdataAllowsUnassignedListSolution.buildSolutionDescriptor());
@@ -329,9 +329,10 @@ class ElementDestinationSelectorTest {
         ElementDestinationSelector<TestdataAllowsUnassignedListSolution> selector = new ElementDestinationSelector<>(
                 entitySelector, valueSelector, false);
 
-        solvingStarted(selector, scoreDirector);
+        SolverScope<TestdataAllowsUnassignedListSolution> solverScope = solvingStarted(selector, scoreDirector);
+        phaseStarted(selector, solverScope);
 
-        assertAllCodesOfIterableSelector(selector, 4,
+        assertAllCodesOfIterableSelector(selector, 5,
                 "A[0]",
                 "B[0]",
                 "A[1]",
@@ -475,9 +476,9 @@ class ElementDestinationSelectorTest {
                 "C[1]",
                 "D[2]",
                 "D[3]",
+                "A[2]",
                 "D[2]",
-                "D[1]",
-                "A[1]");
+                "D[3]");
     }
 
     @Test
@@ -557,9 +558,6 @@ class ElementDestinationSelectorTest {
         assertThat(listIterator.previous()).isSameAs(b);
     }
 
-    // Disabled: ReachableValues caching behavior differs from original implementation.
-    // ValueRangeManager caches ReachableValues but selector expects fresh instance each phaseStarted.
-    @Disabled
     @Test
     void discardOldValues() {
         TestdataListEntityProvidingValue v1 = new TestdataListEntityProvidingValue("V1");
@@ -604,9 +602,6 @@ class ElementDestinationSelectorTest {
         verify(entityIterator, times(1)).discardUpcomingSelection();
     }
 
-    // Disabled: entity with empty valueRange fails validation in countUnassignedValues
-    // during setWorkingSolution. Requires changes to SolutionDescriptor counting logic.
-    @Disabled
     @Test
     void discardOldValuesAndResetState() {
         TestdataListEntityProvidingValue v1 = new TestdataListEntityProvidingValue("V1");
@@ -655,9 +650,6 @@ class ElementDestinationSelectorTest {
         assertThatCode(iterator::next).isInstanceOf(NoSuchElementException.class);
     }
 
-    // Disabled: ReachableValues caching behavior differs from original implementation.
-    // ValueRangeManager caches ReachableValues but selector expects fresh instance each phaseStarted.
-    @Disabled
     @Test
     void randomWithEntityValueRange() {
         TestdataListEntityProvidingValue v1 = new TestdataListEntityProvidingValue("V1");
@@ -692,8 +684,6 @@ class ElementDestinationSelectorTest {
                 scoreDirector, new TestRandom(1, 1, 1), "C[0]");
     }
 
-    // Disabled: ReachableValues caching behavior differs from original implementation.
-    @Disabled
     @Test
     void refreshReachableEntities() {
         TestdataValue v1 = new TestdataValue("1");
@@ -760,7 +750,8 @@ class ElementDestinationSelectorTest {
             InnerScoreDirector<TestdataListEntityProvidingSolution, ?> scoreDirector, TestRandom random, String code) {
         ElementDestinationSelector<TestdataListEntityProvidingSolution> selector =
                 new ElementDestinationSelector<>(entitySelector, valueSelector, true);
-        solvingStarted(selector, scoreDirector, random);
+        SolverScope<TestdataListEntityProvidingSolution> solverScope = solvingStarted(selector, scoreDirector, random);
+        phaseStarted(selector, solverScope);
         assertCodesOfNeverEndingIterator(selector.iterator(), code);
     }
 

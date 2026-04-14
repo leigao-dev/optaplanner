@@ -897,6 +897,24 @@ public class SolutionDescriptor<Solution_> {
     }
 
     /**
+     * Returns the number of genuine planning entities (entities with at least one genuine variable).
+     * Shadow entities (entities with only shadow variables) are excluded.
+     *
+     * @param solution never null
+     * @return {@code >= 0}
+     */
+    public int getGenuineEntityCount(Solution_ solution) {
+        var entityCount = new MutableInt();
+        visitAllEntities(solution, fact -> {
+            var entityDescriptor = findEntityDescriptorOrFail(fact.getClass());
+            if (entityDescriptor.hasAnyGenuineVariables()) {
+                entityCount.increment();
+            }
+        });
+        return entityCount.intValue();
+    }
+
+    /**
      * Returns the total number of value range descriptors across all entity descriptors.
      * Used by {@code ValueRangeManager} to allocate the ordinal-based state array.
      *
@@ -1013,7 +1031,12 @@ public class SolutionDescriptor<Solution_> {
     public long getGenuineVariableCount(Solution_ solution) {
         MutableLong result = new MutableLong();
         visitAllEntities(solution,
-                entity -> result.add(findEntityDescriptorOrFail(entity.getClass()).getGenuineVariableCount()));
+                entity -> {
+                    var entityDescriptor = findEntityDescriptorOrFail(entity.getClass());
+                    if (entityDescriptor.hasAnyGenuineVariables()) {
+                        result.add(entityDescriptor.getGenuineVariableCount());
+                    }
+                });
         return result.longValue();
     }
 

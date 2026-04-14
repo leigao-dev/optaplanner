@@ -4,10 +4,19 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.Random;
 
+import org.optaplanner.core.api.domain.valuerange.ValueRange;
 import org.optaplanner.core.impl.domain.valuerange.AbstractCountableValueRange;
+import org.optaplanner.core.impl.domain.valuerange.sort.ValueRangeSorter;
 import org.optaplanner.core.impl.domain.valuerange.util.ValueRangeIterator;
 
 public class EmptyValueRange<T> extends AbstractCountableValueRange<T> {
+
+    private static final EmptyValueRange<Object> INSTANCE = new EmptyValueRange<>();
+
+    @SuppressWarnings("unchecked")
+    public static <T> EmptyValueRange<T> instance() {
+        return (EmptyValueRange<T>) INSTANCE;
+    }
 
     public EmptyValueRange() {
     }
@@ -26,6 +35,11 @@ public class EmptyValueRange<T> extends AbstractCountableValueRange<T> {
     @Override
     public boolean contains(T value) {
         return false;
+    }
+
+    @Override
+    public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
+        return this;
     }
 
     @Override

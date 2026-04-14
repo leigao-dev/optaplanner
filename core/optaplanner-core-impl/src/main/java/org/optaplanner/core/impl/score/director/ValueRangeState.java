@@ -218,14 +218,13 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
         if (sorter == null) {
             return originalValueRange;
         }
-        if (scoreDirector == null) {
-            throw new IllegalStateException(
-                    "Impossible state: value range (%s) on planning solution (%s) requires sorting but no ScoreDirector is available."
-                            .formatted(valueRangeDescriptor, cachedWorkingSolution));
-        }
         if (!(originalValueRange instanceof SortableValueRange sortableValueRange)) {
             throw new IllegalStateException("Impossible state: value range (%s) on planning solution (%s) is not sortable."
                     .formatted(valueRangeDescriptor, cachedWorkingSolution));
+        }
+        if (scoreDirector == null) {
+            // When no ScoreDirector is available (e.g., in tests), use a solution-based adapter
+            return sortableValueRange.sort(SelectionSorterAdapter.of(cachedWorkingSolution, sorter));
         }
         return sortableValueRange.sort(SelectionSorterAdapter.of(scoreDirector, sorter));
     }

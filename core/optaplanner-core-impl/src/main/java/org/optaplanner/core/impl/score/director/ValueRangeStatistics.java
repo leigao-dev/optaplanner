@@ -3,8 +3,10 @@ package org.optaplanner.core.impl.score.director;
 import java.util.Objects;
 import java.util.function.Consumer;
 
+import org.optaplanner.core.impl.domain.solution.descriptor.ProblemScaleTracker;
 import org.optaplanner.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import org.optaplanner.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
+import org.optaplanner.core.impl.util.MathUtils;
 import org.optaplanner.core.impl.util.MutableInt;
 import org.optaplanner.core.impl.util.MutableLong;
 
@@ -49,12 +51,22 @@ final class ValueRangeStatistics<Solution_> {
         var genuineEntityCount = new MutableInt();
         var shadowEntityCount = new MutableInt();
         var approximateValueCount = new MutableLong();
+        var maxValueRangeSize = new MutableLong();
 
         var listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
         if (listVariableDescriptor != null) {
             var countOnSolution =
                     (int) valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor(), solution);
             notInAnyListValueCount.add(countOnSolution);
+            if (listVariableDescriptor.getValueRangeDescriptor().isEntityIndependent()) {
+                // Only add countOnSolution for entity-independent value ranges.
+                // For entity-dependent value ranges, the count is added per-entity during the entity traversal,
+                // to avoid double-counting (countOnSolution is the union of all entity value ranges).
+                approximateValueCount.add(countOnSolution);
+                if (maxValueRangeSize.longValue() < countOnSolution) {
+                    maxValueRangeSize.setValue(countOnSolution);
+                }
+            }
             if (!listVariableDescriptor.allowsUnassignedValues()) {
                 unassignedValueCount.add(countOnSolution);
             }
@@ -64,16 +76,27 @@ final class ValueRangeStatistics<Solution_> {
             if (basicVariable.getValueRangeDescriptor().isEntityIndependent()) {
                 var countOnSolution = valueRangeManager.countOnSolution(basicVariable.getValueRangeDescriptor(), solution);
                 approximateValueCount.add(countOnSolution);
+                if (maxValueRangeSize.longValue() < countOnSolution) {
+                    maxValueRangeSize.setValue(countOnSolution);
+                }
             }
         }
 
+        var logBase = (maxValueRangeSize.longValue() < 2) ? 10 : maxValueRangeSize.longValue();
+        var problemScaleTracker = new ProblemScaleTracker<>(listVariableDescriptor, valueRangeManager, logBase);
+
         solutionDescriptor.visitAllEntities(solution, entity -> {
             var entityDescriptor = solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
-            genuineEntityCount.increment();
-            var uninitializedVariableCountForEntity = entityDescriptor.countUninitializedVariables(entity);
-            if (uninitializedVariableCountForEntity > 0) {
-                uninitializedEntityCount.increment();
-                uninitializedVariableCount.add(uninitializedVariableCountForEntity);
+            if (entityDescriptor.hasAnyGenuineVariables()) {
+                genuineEntityCount.increment();
+                var uninitializedVariableCountForEntity = entityDescriptor.countUninitializedVariables(entity);
+                if (uninitializedVariableCountForEntity > 0) {
+                    uninitializedEntityCount.increment();
+                    uninitializedVariableCount.add(uninitializedVariableCountForEntity);
+                }
+                processProblemScale(valueRangeManager, entityDescriptor, entity, problemScaleTracker);
+            } else {
+                shadowEntityCount.increment();
             }
             if (finisher != null) {
                 finisher.accept(entity);
@@ -86,12 +109,13 @@ final class ValueRangeStatistics<Solution_> {
                             .add(valueRangeManager.countOnEntity(basicVariableDescriptor.getValueRangeDescriptor(), entity));
                 }
             }
-            if (listVariableDescriptor == null || !entityDescriptor.hasAnyListVariables()) {
+            if (!entityDescriptor.hasAnyListVariables()) {
                 return;
             }
             var countOnEntity = listVariableDescriptor.getListSize(entity);
             notInAnyListValueCount.subtract(countOnEntity);
-            if (!listVariableDescriptor.allowsUnassignedValues()) {
+            if (!listVariableDescriptor.allowsUnassignedValues()
+                    && listVariableDescriptor.getEntityDescriptor().matchesEntity(entity)) {
                 unassignedValueCount.subtract(countOnEntity);
             }
             if (!listVariableDescriptor.getValueRangeDescriptor().isEntityIndependent()) {
@@ -108,8 +132,31 @@ final class ValueRangeStatistics<Solution_> {
             this.cachedInitializationStatistics = statistics;
         }
         cachedApproximateValueCount = approximateValueCount.longValue();
-        cachedProblemScale = 0.0;
+        var problemScaleLogAsLong = problemScaleTracker.getProblemScaleLog();
+        var scale = (problemScaleLogAsLong / (double) MathUtils.LOG_PRECISION) / MathUtils.getLogInBase(logBase, 10d);
+        if (Double.isNaN(scale) || Double.isInfinite(scale)) {
+            cachedProblemScale = 0.0;
+        } else {
+            cachedProblemScale = scale;
+        }
         return statistics;
+    }
+
+    private void processProblemScale(ValueRangeManager<Solution_> valueRangeManager,
+            org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor<Solution_> entityDescriptor, Object entity,
+            ProblemScaleTracker<Solution_> tracker) {
+        for (var variableDescriptor : entityDescriptor.getGenuineVariableDescriptorList()) {
+            var valueCount = variableDescriptor.getValueRangeDescriptor().isEntityIndependent()
+                    ? valueRangeManager.countOnSolution(variableDescriptor.getValueRangeDescriptor(), solution)
+                    : valueRangeManager.countOnEntity(variableDescriptor.getValueRangeDescriptor(), entity);
+            if (variableDescriptor instanceof BasicVariableDescriptor) {
+                // In OptaPlanner, isMovable requires a ScoreDirector.
+                // For problem scale calculation, we consider all genuine entities as movable
+                // (which is the common case; pinned entities are rare).
+                tracker.addBasicProblemScale(valueCount);
+            }
+            // List variables are handled by ProblemScaleTracker via ListValueRangeStatistics
+        }
     }
 
     public ProblemSizeStatistics getProblemSizeStatistics() {
@@ -118,7 +165,7 @@ final class ValueRangeStatistics<Solution_> {
         }
         if (cachedProblemSizeStatistics == null) {
             cachedProblemSizeStatistics = new ProblemSizeStatistics(
-                    solutionDescriptor.getEntityCount(solution),
+                    solutionDescriptor.getGenuineEntityCount(solution),
                     solutionDescriptor.getGenuineVariableCount(solution),
                     cachedApproximateValueCount,
                     cachedProblemScale);
@@ -131,6 +178,16 @@ final class ValueRangeStatistics<Solution_> {
             computeInitializationStatistics(null, false);
         }
         return cachedApproximateValueCount;
+    }
+
+    /**
+     * Returns the problem scale (log base 10 of the approximate search space size).
+     */
+    double getProblemScale() {
+        if (cachedProblemScale < 0) {
+            computeInitializationStatistics(null, false);
+        }
+        return cachedProblemScale;
     }
 
 }

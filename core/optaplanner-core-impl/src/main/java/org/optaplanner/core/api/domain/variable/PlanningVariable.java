@@ -41,8 +41,23 @@ public @interface PlanningVariable {
      * Nullable true is not compatible with a primitive property type.
      *
      * @return true if null is a valid value for this planning variable
+     * @deprecated Use {@link #allowsUnassigned()} instead. This attribute will be removed in a future version.
+     *             Migration: replace {@code nullable = true} with {@code allowsUnassigned = true}.
      */
+    @Deprecated(since = "9.45.0", forRemoval = true)
     boolean nullable() default false;
+
+    /**
+     * A planning variable that allows unassigned values will automatically add the planning value null
+     * to the {@link ValueRangeProvider}'s range.
+     * <p>
+     * Allowing unassigned is not compatible with {@link PlanningVariableGraphType#CHAINED} true.
+     * Allowing unassigned is not compatible with a primitive property type.
+     *
+     * @return true if null is a valid value for this planning variable
+     * @see org.optaplanner.core.api.domain.variable.PlanningListVariable#allowsUnassignedValues()
+     */
+    boolean allowsUnassigned() default false;
 
     /**
      * In some use cases, such as Vehicle Routing, planning entities form a specific graph type,

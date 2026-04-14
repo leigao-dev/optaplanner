@@ -1,11 +1,14 @@
 package org.optaplanner.core.impl.domain.valuerange.buildin.composite;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Random;
 
 import org.optaplanner.core.api.domain.valuerange.CountableValueRange;
 import org.optaplanner.core.api.domain.valuerange.ValueRange;
 import org.optaplanner.core.impl.domain.valuerange.AbstractCountableValueRange;
+import org.optaplanner.core.impl.domain.valuerange.sort.SortableValueRange;
+import org.optaplanner.core.impl.domain.valuerange.sort.ValueRangeSorter;
 import org.optaplanner.core.impl.domain.valuerange.util.ValueRangeIterator;
 import org.optaplanner.core.impl.solver.random.RandomUtils;
 
@@ -43,6 +46,26 @@ public class NullableCountableValueRange<T> extends AbstractCountableValueRange<
             return true;
         }
         return childValueRange.contains(value);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
+        // Sort the child value range, then wrap with null
+        if (childValueRange instanceof SortableValueRange) {
+            var sortedChildRange = ((SortableValueRange<T>) childValueRange).sort(sorter);
+            if (sortedChildRange instanceof CountableValueRange<T> countable) {
+                return new NullableCountableValueRange<>(countable);
+            }
+        }
+        // Fallback: collect all values including null, sort, and return as ListValueRange
+        var sortableList = new ArrayList<T>();
+        Iterator<T> it = createOriginalIterator();
+        while (it.hasNext()) {
+            sortableList.add(it.next());
+        }
+        sorter.sort(sortableList);
+        return new org.optaplanner.core.impl.domain.valuerange.buildin.collection.ListValueRange<>(sortableList);
     }
 
     @Override

@@ -16,7 +16,10 @@ public final class UnassignedValueSelector<Solution_> extends AbstractInverseEnt
 
     @Override
     protected boolean valueFilter(Object value) {
-        return inverseVariableSupply.getInverseSingleton(value) == null;
+        if (listVariableStateSupply.getUnassignedCount() == 0) {
+            return false; // Avoid hash lookup.
+        }
+        return !listVariableStateSupply.isAssigned(value);
     }
 
     @Override

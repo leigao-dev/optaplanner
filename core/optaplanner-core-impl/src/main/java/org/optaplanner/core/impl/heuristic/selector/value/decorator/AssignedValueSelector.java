@@ -6,7 +6,7 @@ import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValue
 
 /**
  * Only selects values from the child value selector that are assigned.
- * This is used for {@link ElementDestinationSelector}’s child value selector during Construction Heuristic phase
+ * This is used for {@link ElementDestinationSelector}'s child value selector during Construction Heuristic phase
  * to filter out unassigned values, which cannot be used to build a destination {@link ElementRef}.
  */
 public final class AssignedValueSelector<Solution_> extends AbstractInverseEntityFilteringValueSelector<Solution_> {
@@ -17,7 +17,11 @@ public final class AssignedValueSelector<Solution_> extends AbstractInverseEntit
 
     @Override
     protected boolean valueFilter(Object value) {
-        return inverseVariableSupply.getInverseSingleton(value) != null;
+        // Performance optimization: if all values are unassigned, none are assigned.
+        if (listVariableStateSupply.getUnassignedCount() == 0) {
+            return false;
+        }
+        return listVariableStateSupply.isAssigned(value);
     }
 
     @Override

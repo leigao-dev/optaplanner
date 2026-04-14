@@ -240,9 +240,9 @@ public final class ValueRangeManager<Solution_> {
      * @param sorter may be null, the sorter to apply
      * @return never null
      */
-    public <Entity_, Value_> ReachableValues<Entity_, Value_>
-            getReachableValues(GenuineVariableDescriptor<Solution_> variableDescriptor,
-                    SelectionSorter<Solution_, Value_> sorter) {
+    public <Entity_, Value_> ReachableValues<Entity_, Value_> getReachableValues(
+            GenuineVariableDescriptor<Solution_> variableDescriptor,
+            SelectionSorter<Solution_, Value_> sorter) {
         ValueRangeState<Solution_, Entity_, Value_> descriptor = fromDescriptor(variableDescriptor.getValueRangeDescriptor());
         return descriptor.getReachableValues(variableDescriptor, sorter);
     }

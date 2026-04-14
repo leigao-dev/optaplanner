@@ -44,11 +44,14 @@ final class NotifiableRegistry<Solution_> {
     void registerNotifiable(Collection<VariableDescriptor<Solution_>> sources, EntityNotifiable<Solution_> notifiable) {
         for (VariableDescriptor<?> source : sources) {
             if (source.isGenuineListVariable()) {
-                sourceListVariableToNotifiableMap.get(source).add(((ListVariableListenerNotifiable<Solution_>) notifiable));
+                sourceListVariableToNotifiableMap.computeIfAbsent(source, k -> new ArrayList<>())
+                        .add(((ListVariableListenerNotifiable<Solution_>) notifiable));
             } else {
-                sourceVariableToNotifiableMap.get(source).add(((VariableListenerNotifiable<Solution_>) notifiable));
+                sourceVariableToNotifiableMap.computeIfAbsent(source, k -> new ArrayList<>())
+                        .add(((VariableListenerNotifiable<Solution_>) notifiable));
             }
-            sourceEntityToNotifiableMap.get(source.getEntityDescriptor()).add(notifiable);
+            sourceEntityToNotifiableMap.computeIfAbsent(source.getEntityDescriptor(), k -> new LinkedHashSet<>())
+                    .add(notifiable);
         }
         notifiableList.add(notifiable);
     }

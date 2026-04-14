@@ -53,8 +53,32 @@ public interface ConstraintFactory {
      * @param sourceClass never null
      * @param <A> the type of the matched problem fact or {@link PlanningEntity planning entity}
      * @return never null
+     * @deprecated Use {@link #forEachIncludingUnassigned(Class)} instead. This method name is misleading
+     *             because it suggests including all null variables rather than just unassigned planning entities.
+     *             Migration: replace {@code forEachIncludingNullVars(MyEntity.class)} with
+     *             {@code forEachIncludingUnassigned(MyEntity.class)}.
      */
+    @Deprecated(since = "9.45.0", forRemoval = true)
     <A> UniConstraintStream<A> forEachIncludingNullVars(Class<A> sourceClass);
+
+    /**
+     * As defined by {@link #forEach(Class)},
+     * but without filtering out {@link PlanningEntity planning entities} with unassigned variables.
+     * <p>
+     * Use this method when you need to penalize or reward entities that have not been assigned a value yet.
+     * For example, to penalize all unassigned visits in a vehicle routing problem:
+     *
+     * <pre>
+     * factory.forEachIncludingUnassigned(Visit.class)
+     *         .penalize("unassignedVisit", HardSoftScore.ONE_SOFT, Visit::getDistance);
+     * </pre>
+     *
+     * @param sourceClass never null
+     * @param <A> the type of the matched problem fact or {@link PlanningEntity planning entity}
+     * @return never null
+     * @see #forEach(Class)
+     */
+    <A> UniConstraintStream<A> forEachIncludingUnassigned(Class<A> sourceClass);
 
     /**
      * Create a new {@link BiConstraintStream} for every unique combination of A and another A with a higher {@link PlanningId}.

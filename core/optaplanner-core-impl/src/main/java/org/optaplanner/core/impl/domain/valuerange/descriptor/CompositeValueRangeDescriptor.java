@@ -69,7 +69,9 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
         for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             childValueRangeList.add(valueRangeDescriptor.extractAllValues(solution));
         }
-        return (CountableValueRange<?>) doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
+        // Do not wrap with null here; null handling is done in ValueRangeState
+        // to ensure only one null is added for the entire composite range
+        return new CompositeCountableValueRange(childValueRangeList);
     }
 
     @SuppressWarnings({ "rawtypes", "unchecked" })
@@ -79,7 +81,9 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
         for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             childValueRangeList.add(valueRangeDescriptor.extractValuesFromEntity(solution, entity));
         }
-        return (CountableValueRange<?>) doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
+        // Do not wrap with null here; null handling is done in ValueRangeState
+        // to ensure only one null is added for the entire composite range
+        return new CompositeCountableValueRange(childValueRangeList);
     }
 
     @Override
@@ -88,7 +92,8 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
         for (AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor : childValueRangeDescriptorList) {
             childValueRangeList.add((CountableValueRange<?>) valueRangeDescriptor.extractValueRange(solution, entity));
         }
-        return doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
+        // Do not wrap with null here; null handling is done in ValueRangeState
+        return new CompositeCountableValueRange(childValueRangeList);
     }
 
     @Override
@@ -99,7 +104,8 @@ public class CompositeValueRangeDescriptor<Solution_> extends AbstractValueRange
                     (EntityIndependentValueRangeDescriptor) valueRangeDescriptor;
             childValueRangeList.add((CountableValueRange) entityIndependentValueRangeDescriptor.extractValueRange(solution));
         }
-        return doNullInValueRangeWrapping(new CompositeCountableValueRange(childValueRangeList));
+        // Do not wrap with null here; null handling is done in ValueRangeState
+        return new CompositeCountableValueRange(childValueRangeList);
     }
 
 }

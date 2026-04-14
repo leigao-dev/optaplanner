@@ -432,6 +432,30 @@ public final class PlannerAssert {
         return singletonList.get(0);
     }
 
+    // ************************************************************************
+    // ValueRange methods (from Timefold)
+    // ************************************************************************
+
+    public static <O> void assertNonNullCodesOfIterator(Iterator<O> iterator, String... codes) {
+        assertThat(iterator).isNotNull();
+        for (String code : codes) {
+            assertThat(iterator).hasNext();
+            O next = iterator.next();
+            assertThat(next).isNotNull();
+            assertCode(code, next);
+        }
+    }
+
+    public static <O> void assertReversedNonNullCodesOfIterator(Iterator<O> iterator, String... codes) {
+        assertThat(iterator).isNotNull();
+        for (int i = codes.length - 1; i >= 0; i--) {
+            assertThat(iterator).hasNext();
+            O next = iterator.next();
+            assertThat(next).isNotNull();
+            assertCode(codes[i], next);
+        }
+    }
+
     private PlannerAssert() {
     }
 

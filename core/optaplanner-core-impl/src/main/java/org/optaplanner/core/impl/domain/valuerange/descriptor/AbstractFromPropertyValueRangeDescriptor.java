@@ -14,6 +14,7 @@ import org.optaplanner.core.impl.domain.common.ReflectionHelper;
 import org.optaplanner.core.impl.domain.common.accessor.MemberAccessor;
 import org.optaplanner.core.impl.domain.entity.descriptor.EntityDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.buildin.collection.ListValueRange;
+import org.optaplanner.core.impl.domain.valuerange.buildin.composite.EmptyValueRange;
 import org.optaplanner.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 
 /**
@@ -127,20 +128,21 @@ public abstract class AbstractFromPropertyValueRangeDescriptor<Solution_>
                         + ") must not return a " + (collectionWrapping ? Collection.class.getSimpleName() : "array")
                         + "(" + list + ") with an element that is null.\n"
                         + "Maybe remove that null element from the dataset.\n"
-                        + "Maybe use @" + PlanningVariable.class.getSimpleName() + "(nullable = true) instead.");
+                        + "Maybe use @" + PlanningVariable.class.getSimpleName() + "(allowsUnassigned = true) instead.");
             }
-            valueRange = new ListValueRange<>(list);
+            // Allow empty value range, return EmptyValueRange instead of throwing exception
+            valueRange = list.isEmpty() ? EmptyValueRange.instance() : new ListValueRange<>(list);
         } else {
             valueRange = (ValueRange<Object>) valueRangeObject;
+            // Allow empty value range
+            if (valueRange.isEmpty()) {
+                valueRange = EmptyValueRange.instance();
+            }
         }
-        valueRange = doNullInValueRangeWrapping(valueRange);
-        if (valueRange.isEmpty()) {
-            throw new IllegalStateException("The @" + ValueRangeProvider.class.getSimpleName()
-                    + " annotated member (" + memberAccessor
-                    + ") called on bean (" + bean
-                    + ") must not return an empty valueRange (" + valueRangeObject + ").\n"
-                    + "Maybe apply overconstrained planning as described in the documentation.");
-        }
+        // Note: We do NOT add null in value range here.
+        // Null will be added later by the wrapper (NullableCountableValueRange) if necessary,
+        // at the solution level in ValueRangeState.extractValueRange().
+        // This aligns with Timefold's behavior where null is only added at the outermost level.
         return valueRange;
     }
 

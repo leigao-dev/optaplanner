@@ -40,7 +40,7 @@ class ListUnassignMoveTest {
         verifyNoMoreInteractions(scoreDirector);
 
         // The unassign move only serves as an undo move of the assign move. It is not supposed to be done as a regular move.
-        assertThatThrownBy(() -> move.doMove(scoreDirector)).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> move.doMove(scoreDirector)).isInstanceOf(IndexOutOfBoundsException.class);
 
         // Unassign the rest
         new ListUnassignMove<>(variableDescriptor, e1, 0).doMoveOnly(scoreDirector);

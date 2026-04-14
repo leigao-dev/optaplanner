@@ -1,5 +1,7 @@
 package org.optaplanner.core.impl.heuristic.selector.list;
 
+import static org.optaplanner.core.impl.heuristic.selector.move.generic.list.ListChangeMoveSelector.filterPinnedListPlanningVariableValuesWithIndex;
+
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.Objects;
@@ -70,15 +72,19 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
         this.listVariableDescriptor = (ListVariableDescriptor<Solution_>) valueSelector.getVariableDescriptor();
         this.entitySelector = entitySelector;
         this.replayingValueSelector = replayingValueSelector;
-        this.valueSelector = FilteringValueSelector.ofAssigned(valueSelector, this::getListVariableStateSupply);
+        // First filter out pinned values, then filter out unassigned values if needed
+        EntityIndependentValueSelector<Solution_> filteredSelector =
+                filterPinnedListPlanningVariableValuesWithIndex(valueSelector, this::getListVariableStateSupply);
+        if (listVariableDescriptor.allowsUnassignedValues()) {
+            this.valueSelector = FilteringValueSelector.ofAssigned(filteredSelector, this::getListVariableStateSupply);
+        } else {
+            this.valueSelector = filteredSelector;
+        }
         this.randomSelection = randomSelection;
         this.isExhaustiveSearch = isExhaustiveSearch;
 
         phaseLifecycleSupport.addEventListener(entitySelector);
         phaseLifecycleSupport.addEventListener(this.valueSelector);
-        if (replayingValueSelector != null) {
-            phaseLifecycleSupport.addEventListener(replayingValueSelector);
-        }
     }
 
     private ListVariableStateSupply<Solution_, Object, Object> getListVariableStateSupply() {
@@ -90,8 +96,6 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
     public void solvingStarted(SolverScope<Solution_> solverScope) {
         super.solvingStarted(solverScope);
         SupplyManager supplyManager = solverScope.getScoreDirector().getSupplyManager();
-        ListVariableDescriptor<Solution_> listVariableDescriptor =
-                (ListVariableDescriptor<Solution_>) valueSelector.getVariableDescriptor();
         listVariableStateSupply = supplyManager.demand(listVariableDescriptor.getStateDemand());
     }
 
@@ -106,10 +110,7 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
         if (entitySelector.getSize() == 0) {
             return 0;
         }
-        long totalValueSize = valueSelector.getSize()
-                - (listVariableDescriptor.allowsUnassignedValues() ? listVariableStateSupply.getUnassignedCount() : 0);
-        totalValueSize = Math.max(0L, totalValueSize);
-        return entitySelector.getSize() + totalValueSize + (listVariableDescriptor.allowsUnassignedValues() ? 1 : 0);
+        return entitySelector.getSize() + valueSelector.getSize();
     }
 
     @Override
@@ -123,20 +124,18 @@ public class ElementDestinationSelector<Solution_> extends AbstractSelector<Solu
             }
             long totalValueSize = valueSelector.getSize()
                     - (allowsUnassignedValues ? listVariableStateSupply.getUnassignedCount() : 0);
-            totalValueSize = Math.max(0L, totalValueSize);
             long totalSize = Math.addExact(entitySelector.getSize(), totalValueSize);
-            boolean maybeMovableValues = allowsUnassignedValues && totalValueSize > 0;
-            if (totalSize == 0) {
-                return Collections.emptyIterator();
-            }
+            Iterator<Object> replayingValueIterator =
+                    replayingValueSelector != null ? replayingValueSelector.iterator() : null;
             return new ElementRefRandomIterator<>(
                     listVariableStateSupply,
                     entitySelector,
                     valueSelector,
+                    replayingValueIterator,
                     workingRandom,
                     totalSize,
                     allowsUnassignedValues,
-                    maybeMovableValues);
+                    allowsUnassignedValues && totalValueSize > 0);
         } else {
             if (entitySelector.getSize() == 0) {
                 return Collections.emptyIterator();

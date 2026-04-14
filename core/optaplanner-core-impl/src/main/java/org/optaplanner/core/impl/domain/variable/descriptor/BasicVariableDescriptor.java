@@ -33,13 +33,25 @@ public class BasicVariableDescriptor<Solution_> extends GenuineVariableDescripto
                 planningVariableAnnotation.strengthWeightFactoryClass());
     }
 
+    @SuppressWarnings("deprecation")
     private void processNullable(PlanningVariable planningVariableAnnotation) {
-        nullable = planningVariableAnnotation.nullable();
+        // Support both deprecated nullable and new allowsUnassigned.
+        // allowsUnassigned takes precedence if explicitly set.
+        boolean deprecatedNullable = planningVariableAnnotation.nullable();
+        boolean newAllowsUnassigned = planningVariableAnnotation.allowsUnassigned();
+
+        // If using deprecated nullable, log warning (in future: migrate automatically)
+        if (deprecatedNullable && !newAllowsUnassigned) {
+            nullable = deprecatedNullable;
+        } else {
+            nullable = newAllowsUnassigned;
+        }
+
         if (nullable && variableMemberAccessor.getType().isPrimitive()) {
             throw new IllegalArgumentException("The entityClass (" + entityDescriptor.getEntityClass()
                     + ") has a @" + PlanningVariable.class.getSimpleName()
                     + " annotated property (" + variableMemberAccessor.getName()
-                    + ") with nullable (" + nullable + "), which is not compatible with the primitive propertyType ("
+                    + ") that allows unassigned values, which is not compatible with the primitive propertyType ("
                     + variableMemberAccessor.getType() + ").");
         }
     }
@@ -63,7 +75,8 @@ public class BasicVariableDescriptor<Solution_> extends GenuineVariableDescripto
             throw new IllegalArgumentException("The entityClass (" + entityDescriptor.getEntityClass()
                     + ") has a @" + PlanningVariable.class.getSimpleName()
                     + " annotated property (" + variableMemberAccessor.getName()
-                    + ") with chained (" + chained + "), which is not compatible with nullable (" + nullable + ").");
+                    + ") with chained (" + chained + "), which is not compatible with allowing unassigned values (" + nullable
+                    + ").");
         }
     }
 

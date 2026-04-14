@@ -2,6 +2,7 @@ package org.optaplanner.core.impl.heuristic.selector.move.generic.list;
 
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.optaplanner.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import org.optaplanner.core.impl.domain.variable.list.ElementPosition;
@@ -36,6 +37,40 @@ public class ListChangeMoveSelector<Solution_> extends GenericMoveSelector<Solut
 
         phaseLifecycleSupport.addEventListener(sourceValueSelector);
         phaseLifecycleSupport.addEventListener(destinationSelector);
+    }
+
+    /**
+     * Filters out pinned values from the value selector.
+     * This is necessary because pinned values should not be moved.
+     *
+     * @param sourceValueSelector the value selector to filter
+     * @param listVariableStateSupplier supplier for the list variable state
+     * @return the filtered value selector, or the original if pinning is not supported
+     */
+    public static <Solution_> EntityIndependentValueSelector<Solution_> filterPinnedListPlanningVariableValuesWithIndex(
+            EntityIndependentValueSelector<Solution_> sourceValueSelector,
+            Supplier<ListVariableStateSupply<Solution_, Object, Object>> listVariableStateSupplier) {
+        ListVariableDescriptor<Solution_> listVariableDescriptor =
+                (ListVariableDescriptor<Solution_>) sourceValueSelector.getVariableDescriptor();
+        boolean supportsPinning = listVariableDescriptor.supportsPinning();
+        if (!supportsPinning) {
+            // Don't incur the overhead of filtering values if there is no pinning support.
+            return sourceValueSelector;
+        }
+        SelectionFilter<Solution_, Object> pinningFilter = (scoreDirector, selection) -> {
+            ListVariableStateSupply<Solution_, Object, Object> listVariableStateSupply =
+                    listVariableStateSupplier.get();
+            ElementPosition elementPosition = listVariableStateSupply.getElementPosition(selection);
+            if (elementPosition instanceof ElementPosition.UnassignedElement) {
+                return true;
+            }
+            ElementPosition.PositionInList positionInList = (ElementPosition.PositionInList) elementPosition;
+            Object entity = positionInList.entity();
+            return !listVariableDescriptor.isElementPinned(scoreDirector, entity,
+                    positionInList.index());
+        };
+        return (EntityIndependentValueSelector<Solution_>) FilteringValueSelector.create(sourceValueSelector,
+                List.of(pinningFilter));
     }
 
     @Override

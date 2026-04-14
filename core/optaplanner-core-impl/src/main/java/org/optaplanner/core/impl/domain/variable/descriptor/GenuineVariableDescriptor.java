@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.optaplanner.core.api.domain.common.ComparatorFactory;
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
 import org.optaplanner.core.api.domain.valuerange.CountableValueRange;
 import org.optaplanner.core.api.domain.valuerange.ValueRange;
@@ -24,6 +25,7 @@ import org.optaplanner.core.impl.domain.valuerange.descriptor.AbstractValueRange
 import org.optaplanner.core.impl.domain.valuerange.descriptor.CompositeValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.FromEntityPropertyValueRangeDescriptor;
 import org.optaplanner.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
+import org.optaplanner.core.impl.heuristic.selector.common.decorator.ComparatorFactorySelectionSorter;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.ComparatorSelectionSorter;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.SelectionFilter;
 import org.optaplanner.core.impl.heuristic.selector.common.decorator.SelectionSorter;
@@ -202,6 +204,52 @@ public abstract class GenuineVariableDescriptor<Solution_> extends VariableDescr
             increasingStrengthSorter = new WeightFactorySelectionSorter<>(strengthWeightFactory,
                     SelectionSorterOrder.ASCENDING);
             decreasingStrengthSorter = new WeightFactorySelectionSorter<>(strengthWeightFactory,
+                    SelectionSorterOrder.DESCENDING);
+        }
+    }
+
+    /**
+     * Processes sorting comparator for list variables.
+     * This is similar to {@link #processStrength} but uses the new comparator API
+     * that aligns with Timefold's approach.
+     *
+     * @param comparatorPropertyName the name of the comparator property for error messages
+     * @param comparatorClass the comparator class (or {@link PlanningListVariable.NullComparator})
+     * @param comparatorFactoryPropertyName the name of the comparator factory property for error messages
+     * @param comparatorFactoryClass the comparator factory class (or {@link PlanningListVariable.NullComparatorFactory})
+     */
+    protected void processSorting(String comparatorPropertyName, Class<? extends Comparator> comparatorClass,
+            String comparatorFactoryPropertyName, Class<? extends ComparatorFactory> comparatorFactoryClass) {
+        // Check for null placeholder classes
+        if (comparatorClass != null && PlanningListVariable.NullComparator.class.isAssignableFrom(comparatorClass)) {
+            comparatorClass = null;
+        }
+        if (comparatorFactoryClass != null
+                && PlanningListVariable.NullComparatorFactory.class.isAssignableFrom(comparatorFactoryClass)) {
+            comparatorFactoryClass = null;
+        }
+        // Validate that both are not set at the same time
+        if (comparatorClass != null && comparatorFactoryClass != null) {
+            throw new IllegalStateException("The entityClass (" + entityDescriptor.getEntityClass()
+                    + ") property (" + variableMemberAccessor.getName()
+                    + ") cannot have a " + comparatorPropertyName + " (" + comparatorClass.getName()
+                    + ") and a " + comparatorFactoryPropertyName + " (" + comparatorFactoryClass.getName()
+                    + ") at the same time.");
+        }
+        // Create the sorters
+        if (comparatorClass != null) {
+            Comparator<Object> comparator = ConfigUtils.newInstance(this::toString,
+                    comparatorPropertyName, comparatorClass);
+            increasingStrengthSorter = new ComparatorSelectionSorter<>(comparator,
+                    SelectionSorterOrder.ASCENDING);
+            decreasingStrengthSorter = new ComparatorSelectionSorter<>(comparator,
+                    SelectionSorterOrder.DESCENDING);
+        } else if (comparatorFactoryClass != null) {
+            ComparatorFactory<Solution_, Object> comparatorFactory = ConfigUtils.newInstance(this::toString,
+                    comparatorFactoryPropertyName, comparatorFactoryClass);
+            increasingStrengthSorter = new ComparatorFactorySelectionSorter<>(comparatorFactory,
+                    SelectionSorterOrder.ASCENDING);
+            decreasingStrengthSorter = new ComparatorFactorySelectionSorter<>(comparatorFactory,
                     SelectionSorterOrder.DESCENDING);
         }
     }

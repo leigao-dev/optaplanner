@@ -28,6 +28,11 @@ public final class DroolsConstraintFactory<Solution_>
 
     @Override
     public <A> UniConstraintStream<A> forEachIncludingNullVars(Class<A> sourceClass) {
+        return forEachIncludingUnassigned(sourceClass);
+    }
+
+    @Override
+    public <A> UniConstraintStream<A> forEachIncludingUnassigned(Class<A> sourceClass) {
         assertValidFromType(sourceClass);
         return new DroolsFromUniConstraintStream<>(this, sourceClass, RetrievalSemantics.STANDARD);
     }

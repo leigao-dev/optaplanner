@@ -142,4 +142,19 @@ public abstract class InnerConstraintFactory<Solution_, Constraint_ extends Cons
      */
     public abstract SolutionDescriptor<Solution_> getSolutionDescriptor();
 
+    /**
+     * Implementation of {@link ConstraintFactory#forEachIncludingUnassigned(Class)}.
+     *
+     * @param sourceClass never null
+     * @param <A> the type of the matched problem fact or planning entity
+     * @return never null
+     */
+    public abstract <A> UniConstraintStream<A> forEachIncludingUnassigned(Class<A> sourceClass);
+
+    /**
+     * @deprecated Use {@link #forEachIncludingUnassigned(Class)} instead.
+     */
+    @Deprecated
+    public abstract <A> UniConstraintStream<A> fromUnfiltered(Class<A> fromClass);
+
 }

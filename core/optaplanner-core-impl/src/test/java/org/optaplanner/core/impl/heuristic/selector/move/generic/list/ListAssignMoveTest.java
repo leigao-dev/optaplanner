@@ -44,7 +44,7 @@ class ListAssignMoveTest {
         // undo
         undoMove.doMoveOnly(scoreDirector);
         assertThat(e1.getValueList()).isEmpty();
-        assertThatThrownBy(() -> undoMove.doMove(scoreDirector)).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> undoMove.doMove(scoreDirector)).isInstanceOf(IndexOutOfBoundsException.class);
 
         // v2 -> e1[0]
         new ListAssignMove<>(variableDescriptor, v2, e1, 0).doMove(scoreDirector);

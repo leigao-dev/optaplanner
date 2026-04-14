@@ -22,6 +22,7 @@ import org.optaplanner.core.impl.heuristic.HeuristicConfigPolicy;
 import org.optaplanner.core.impl.phase.scope.AbstractPhaseScope;
 import org.optaplanner.core.impl.phase.scope.AbstractStepScope;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
+import org.optaplanner.core.impl.score.director.ValueRangeManager;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
 import org.optaplanner.core.impl.testdata.domain.TestdataValue;
 import org.optaplanner.core.impl.testdata.domain.multivar.TestdataMultiVarEntity;
@@ -56,8 +57,13 @@ class QueuedEntityPlacerFactoryTest {
         AbstractPhaseScope<TestdataMultiVarSolution> phaseScope = mock(AbstractPhaseScope.class);
         when(phaseScope.getSolverScope()).thenReturn(solverScope);
         InnerScoreDirector<TestdataMultiVarSolution, SimpleScore> scoreDirector = mock(InnerScoreDirector.class);
+        when(solverScope.getScoreDirector()).thenReturn((InnerScoreDirector) scoreDirector);
         when(phaseScope.getScoreDirector()).thenReturn((InnerScoreDirector) scoreDirector);
-        when(scoreDirector.getWorkingSolution()).thenReturn(generateTestdataSolution());
+        TestdataMultiVarSolution solution = generateTestdataSolution();
+        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        ValueRangeManager<TestdataMultiVarSolution> valueRangeManager =
+                ValueRangeManager.of(solutionDescriptor, solution);
+        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
         entityPlacer.phaseStarted(phaseScope);
         Iterator<Placement<TestdataMultiVarSolution>> placementIterator = entityPlacer.iterator();
         assertThat(placementIterator).hasNext();

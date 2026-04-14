@@ -1,10 +1,13 @@
 package org.optaplanner.core.impl.domain.valuerange.buildin.collection;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
+import org.optaplanner.core.api.domain.valuerange.ValueRange;
 import org.optaplanner.core.impl.domain.valuerange.AbstractCountableValueRange;
+import org.optaplanner.core.impl.domain.valuerange.sort.ValueRangeSorter;
 import org.optaplanner.core.impl.heuristic.selector.common.iterator.CachedListRandomIterator;
 
 public class ListValueRange<T> extends AbstractCountableValueRange<T> {
@@ -31,6 +34,14 @@ public class ListValueRange<T> extends AbstractCountableValueRange<T> {
     @Override
     public boolean contains(T value) {
         return list.contains(value);
+    }
+
+    @Override
+    public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
+        // The list may be immutable and need to be copied
+        var sortableList = new ArrayList<>(list);
+        sorter.sort(sortableList);
+        return new ListValueRange<>(sortableList);
     }
 
     @Override

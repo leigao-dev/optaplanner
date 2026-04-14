@@ -6,8 +6,10 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
+import java.util.Comparator;
 import java.util.List;
 
+import org.optaplanner.core.api.domain.common.ComparatorFactory;
 import org.optaplanner.core.api.domain.entity.PlanningEntity;
 
 /**
@@ -53,5 +55,43 @@ public @interface PlanningListVariable {
      */
     boolean allowsUnassignedValues() default false;
 
-    // TODO valueComparison: https://issues.redhat.com/browse/PLANNER-2542
+    /**
+     * Allows sorting a collection of planning values for this list variable.
+     * Some algorithms perform better when the values are sorted based on specific metrics.
+     * <p>
+     * The {@link Comparator} should sort the data in ascending order.
+     * For example, prioritize three visits by sorting them based on their importance:
+     * Visit C (SMALL_PRIORITY), Visit A (MEDIUM_PRIORITY), Visit B (HIGH_PRIORITY)
+     * <p>
+     * Do not use together with {@link #comparatorFactoryClass()}.
+     *
+     * @return {@link NullComparator} when it is null (workaround for annotation limitation)
+     * @see #comparatorFactoryClass()
+     */
+    Class<? extends Comparator> comparatorClass() default NullComparator.class;
+
+    /**
+     * Workaround for annotation limitation in {@link #comparatorClass()}.
+     */
+    interface NullComparator extends Comparator {
+    }
+
+    /**
+     * The {@link ComparatorFactory} alternative for {@link #comparatorClass()}.
+     * <p>
+     * Differs from {@link #comparatorClass()}
+     * because it allows accessing the current solution when creating the comparator.
+     * <p>
+     * Do not use together with {@link #comparatorClass()}.
+     *
+     * @return {@link NullComparatorFactory} when it is null (workaround for annotation limitation)
+     * @see #comparatorClass()
+     */
+    Class<? extends ComparatorFactory> comparatorFactoryClass() default NullComparatorFactory.class;
+
+    /**
+     * Workaround for annotation limitation in {@link #comparatorFactoryClass()}.
+     */
+    interface NullComparatorFactory extends ComparatorFactory {
+    }
 }

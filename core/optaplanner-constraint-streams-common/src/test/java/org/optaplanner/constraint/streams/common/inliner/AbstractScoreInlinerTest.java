@@ -41,11 +41,18 @@ public abstract class AbstractScoreInlinerTest<Solution_, Score_ extends Score<S
         }
 
         @Override
+        @SuppressWarnings("deprecation")
         public <A> UniConstraintStream<A> forEachIncludingNullVars(Class<A> sourceClass) {
             throw new UnsupportedOperationException();
         }
 
         @Override
+        public <A> UniConstraintStream<A> forEachIncludingUnassigned(Class<A> sourceClass) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
         public <A> UniConstraintStream<A> fromUnfiltered(Class<A> fromClass) {
             throw new UnsupportedOperationException();
         }

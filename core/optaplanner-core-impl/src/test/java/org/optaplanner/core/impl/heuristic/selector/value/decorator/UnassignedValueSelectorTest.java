@@ -10,6 +10,8 @@ import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertAllCod
 import static org.optaplanner.core.impl.testdata.util.PlannerAssert.assertAllCodesOfValueSelectorForEntity;
 import static org.optaplanner.core.impl.testdata.util.PlannerTestUtils.mockScoreDirector;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.optaplanner.core.api.score.buildin.simple.SimpleScore;
 import org.optaplanner.core.impl.heuristic.selector.value.EntityIndependentValueSelector;
@@ -31,10 +33,16 @@ class UnassignedValueSelectorTest {
         TestdataListValue v4 = new TestdataListValue("4");
         TestdataListValue v5 = new TestdataListValue("5");
         // 1 and 3 are assigned, the rest (2, 4, 5) are unassigned.
-        TestdataListEntity.createWithValues("A", v1, v3);
+        TestdataListEntity entityA = TestdataListEntity.createWithValues("A", v1, v3);
 
         InnerScoreDirector<TestdataListSolution, SimpleScore> scoreDirector =
                 mockScoreDirector(TestdataListSolution.buildSolutionDescriptor());
+
+        // Create and set working solution so the supply manager can track assignments
+        TestdataListSolution solution = new TestdataListSolution();
+        solution.setEntityList(List.of(entityA));
+        solution.setValueList(List.of(v1, v2, v3, v4, v5));
+        scoreDirector.setWorkingSolution(solution);
 
         EntityIndependentValueSelector<TestdataListSolution> childValueSelector =
                 mockEntityIndependentValueSelector(getListVariableDescriptor(scoreDirector), v1, v2, v3, v4, v5);

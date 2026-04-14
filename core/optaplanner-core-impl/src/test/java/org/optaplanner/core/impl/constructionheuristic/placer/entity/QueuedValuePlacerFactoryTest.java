@@ -18,6 +18,7 @@ import org.optaplanner.core.impl.constructionheuristic.placer.QueuedValuePlacerF
 import org.optaplanner.core.impl.phase.scope.AbstractPhaseScope;
 import org.optaplanner.core.impl.phase.scope.AbstractStepScope;
 import org.optaplanner.core.impl.score.director.InnerScoreDirector;
+import org.optaplanner.core.impl.score.director.ValueRangeManager;
 import org.optaplanner.core.impl.solver.scope.SolverScope;
 import org.optaplanner.core.impl.testdata.domain.TestdataEntity;
 import org.optaplanner.core.impl.testdata.domain.TestdataSolution;
@@ -39,8 +40,13 @@ class QueuedValuePlacerFactoryTest {
         AbstractPhaseScope<TestdataSolution> phaseScope = mock(AbstractPhaseScope.class);
         when(phaseScope.getSolverScope()).thenReturn(solverScope);
         InnerScoreDirector<TestdataSolution, SimpleScore> scoreDirector = mock(InnerScoreDirector.class);
+        when(solverScope.getScoreDirector()).thenReturn((InnerScoreDirector) scoreDirector);
         when(phaseScope.getScoreDirector()).thenReturn((InnerScoreDirector) scoreDirector);
-        when(scoreDirector.getWorkingSolution()).thenReturn(generateSolution());
+        TestdataSolution solution = generateSolution();
+        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        ValueRangeManager<TestdataSolution> valueRangeManager =
+                ValueRangeManager.of(TestdataSolution.buildSolutionDescriptor(), solution);
+        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
         placer.phaseStarted(phaseScope);
         Iterator<Placement<TestdataSolution>> placementIterator = placer.iterator();
         assertThat(placementIterator).hasNext();
